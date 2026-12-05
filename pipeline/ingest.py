@@ -39,7 +39,14 @@ def month_partitions(start: date, end: date) -> list[tuple[str, date, date]]:
 def _get_json(url: str, params: dict, attempts: int = 6) -> dict:
     """İsteği yapar; limit (429) veya sunucu hatasında bekleyip tekrar dener."""
     for i in range(attempts):
-        resp = requests.get(url, params=params, timeout=60)
+        try:
+            # (bağlanma, okuma) zaman aşımı: servis yavaşsa sonsuza kadar beklemeyiz
+            resp = requests.get(url, params=params, timeout=(10, 120))
+        except requests.RequestException as exc:  # zaman aşımı, bağlantı kopması vb.
+            wait = 10 * (i + 1)
+            print(f"  ! ağ hatası ({type(exc).__name__}), {wait} sn sonra tekrar denenecek")
+            time.sleep(wait)
+            continue
         if resp.status_code == 200:
             return resp.json()
         if resp.status_code in (429, 500, 502, 503, 504):

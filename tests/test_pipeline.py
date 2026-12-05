@@ -43,3 +43,20 @@ def test_rate_limit_does_not_crash_ingest(sandbox, monkeypatch):
     monkeypatch.setattr(ingest, "_get_json", always_busy)
     assert ingest.fetch_archive() == []
     assert ingest.fetch_forecast() is False
+
+
+def test_network_timeout_is_retried_then_skipped(sandbox, monkeypatch):
+    """Zaman aşımı gibi ağ hataları tekrar denenir; olmazsa hat çökmeden devam eder."""
+    import requests
+    from pipeline import ingest
+
+    calls = []
+
+    def slow(*args, **kwargs):
+        calls.append(1)
+        raise requests.ReadTimeout("yavaş")
+
+    monkeypatch.setattr(ingest.requests, "get", slow)
+    monkeypatch.setattr(ingest.time, "sleep", lambda s: None)
+    assert ingest.fetch_archive() == []
+    assert len(calls) == 6

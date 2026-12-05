@@ -8,8 +8,25 @@ const DAYS = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 const BAND_COLOR = { 'Düşük': 'var(--green)', 'Orta': 'var(--yellow)', 'Yüksek': '#f08a4b', 'Çok yüksek': 'var(--red)' };
 
 const $ = s => document.querySelector(s);
-const pct = (v, d = 1) => `%${(v * 100).toLocaleString('tr-TR', { maximumFractionDigits: d })}`;
-const num = (v, d = 0) => Number(v).toLocaleString('tr-TR', { maximumFractionDigits: d, minimumFractionDigits: d });
+// Dışarıdan gelen (summary.json) her metin HTML'e girmeden önce kaçışlanır: XSS'e karşı.
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const n0 = v => (Number.isFinite(Number(v)) ? Number(v) : 0); // sayı olmayan değer stile/hesaba giremez
+const safeUrl = u => (/^https:\/\/[^\s"'<>]+$/.test(u || '') ? u : '');
+
+// Güvenli HTML şablonu: html`...` içine giren HER değer otomatik kaçışlanır.
+// Yalnızca başka bir html`...` sonucu (veya onların dizisi) olduğu gibi eklenir.
+class SafeHTML { constructor(value) { this.value = value; } }
+const toHTML = v => (v instanceof SafeHTML ? v.value : Array.isArray(v) ? v.map(toHTML).join('') : esc(v));
+const html = (strings, ...values) =>
+  new SafeHTML(strings.reduce((out, str, i) => out + str + (i < values.length ? toHTML(values[i]) : ''), ''));
+// Sayfaya HTML yazan TEK yer: yalnızca html`...` ile üretilmiş (kaçışlanmış) içerik kabul eder.
+function render(el, tpl) {
+  if (!(tpl instanceof SafeHTML)) throw new TypeError('render() yalnızca html`` şablonu kabul eder');
+  // Kaçışlama html`` tarafından garanti edildiği için bu satır tarayıcı uyarısından muaf tutulur.
+  el.innerHTML = tpl.value; // nosemgrep
+}
+const pct = (v, d = 1) => `%${(n0(v) * 100).toLocaleString('tr-TR', { maximumFractionDigits: d })}`;
+const num = (v, d = 0) => n0(v).toLocaleString('tr-TR', { maximumFractionDigits: d, minimumFractionDigits: d });
 const hourLabel = h => `${String(h).padStart(2, '0')}:00`;
 const dayName = iso => DAYS[new Date(`${iso}T12:00`).getDay()];
 const dateLabel = iso => new Date(`${iso}T12:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -46,68 +63,68 @@ export function modelProbability(model, temperature, humidity, hour, month) {
 
 function renderPipeline(s) {
   const q = s?.quality;
-  $('#dlFacts').innerHTML = s ? `
+  render($('#dlFacts'), s ? html`
     <div><b>${num(q.rows_total)}</b><span>saatlik kayıt</span></div>
     <div><b>${pct(q.clean_ratio, 2)}</b><span>kalite kontrolünden geçti</span></div>
     <div><b>${num(q.rows_quarantined)}</b><span>satır karantinada</span></div>
-    <div><b>${s.data_range[0].slice(0, 4)}–${s.data_range[1].slice(0, 4)}</b><span>veri aralığı</span></div>` : '';
-  const repo = projectConfig.repoUrl;
-  $('#dlSource').innerHTML = s
-    ? `Kaynak: ${s.source} · ${s.location.name} · Son güncelleme ${new Date(s.generated_at).toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' })}${repo ? ` · <a href="${repo}">Kaynak kodu GitHub'da ↗</a>` : ''}`
-    : `Veri hattı GitHub'da ilk kez çalıştığında bu bölüm gerçek Manavgat verisiyle dolacak.${repo ? ` <a href="${repo}">Kaynak kodu ↗</a>` : ''}`;
+    <div><b>${String(s.data_range[0]).slice(0, 4)}–${String(s.data_range[1]).slice(0, 4)}</b><span>veri aralığı</span></div>` : html``);
+  const repo = safeUrl(projectConfig.repoUrl);
+  const link = (text) => (repo ? html` · <a href="${repo}" rel="noopener noreferrer">${text}</a>` : html``);
+  render($('#dlSource'), s
+    ? html`Kaynak: ${s.source} · ${s.location.name} · Son güncelleme ${new Date(s.generated_at).toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' })}${link("Kaynak kodu GitHub'da ↗")}`
+    : html`Veri hattı GitHub'da ilk kez çalıştığında bu bölüm gerçek Manavgat verisiyle dolacak.${link('Kaynak kodu ↗')}`);
 }
 
 function renderToday(s) {
   const n = s.now, top = s.next7;
-  const color = BAND_COLOR[n.band];
-  $('#dlNow').innerHTML = `
-    <span class="micro">ŞU AN · ${s.location.name.toUpperCase()}</span>
-    <div class="dl-gauge" style="--v:${Math.min(100, n.ffwi)};--c:${color}"><b>${num(n.ffwi)}</b><small>/ 100</small></div>
+  const color = BAND_COLOR[n.band] || 'var(--green)';
+  render($('#dlNow'), html`
+    <span class="micro">ŞU AN · ${String(s.location.name).toLocaleUpperCase('tr')}</span>
+    <div class="dl-gauge" style="--v:${Math.min(100, n0(n.ffwi))};--c:${color}"><b>${num(n.ffwi)}</b><small>/ 100</small></div>
     <strong style="color:${color}">${n.band} risk</strong>
-    <p>${num(n.temperature_c, 1)} °C · nem %${num(n.humidity_pct)} · rüzgâr ${num(n.wind_kmh)} km/sa</p>`;
-  const max = Math.max(40, ...top.map(d => d.ffwi_max));
-  $('#dlWeek').innerHTML = top.map((d, i) => `
+    <p>${num(n.temperature_c, 1)} °C · nem %${num(n.humidity_pct)} · rüzgâr ${num(n.wind_kmh)} km/sa</p>`);
+  const max = Math.max(40, ...top.map(d => n0(d.ffwi_max)));
+  render($('#dlWeek'), html`${top.map((d, i) => html`
     <div class="dl-day">
-      <span class="dl-day__bar"><i style="height:${(d.ffwi_max / max) * 100}%;background:${BAND_COLOR[d.band]}"></i></span>
+      <span class="dl-day__bar"><i style="height:${(n0(d.ffwi_max) / max) * 100}%;background:${BAND_COLOR[d.band] || 'var(--green)'}"></i></span>
       <b>${num(d.ffwi_max)}</b>
       <span>${i === 0 ? 'Bugün' : dayName(d.day)}</span>
       <small>${num(d.temp_max)}° · %${num(d.humidity_min)}</small>
-    </div>`).join('');
+    </div>`)}`);
 }
 
 function renderHeatmap(s) {
-  const m = s.month_hour;
-  const cells = m.map((row, mi) => `<span class="dl-hm__m">${MONTHS[mi]}</span>` +
-    row.map((v, h) => `<i style="background:${heat(v)}" title="${MONTHS[mi]} ${hourLabel(h)} · FFWI ${num(v, 1)}"></i>`).join('')).join('');
-  const ticks = '<span></span>' + Array.from({ length: 24 }, (_, h) => `<span class="dl-hm__h">${h % 6 === 0 ? hourLabel(h) : ''}</span>`).join('');
-  $('#dlHeat').innerHTML = cells + ticks;
+  const cells = s.month_hour.map((row, mi) => html`<span class="dl-hm__m">${MONTHS[mi]}</span>${
+    row.map((v, h) => html`<i style="background:${heat(n0(v))}" title="${MONTHS[mi]} ${hourLabel(h)} · FFWI ${num(v, 1)}"></i>`)}`);
+  const ticks = Array.from({ length: 24 }, (_, h) => html`<span class="dl-hm__h">${h % 6 === 0 ? hourLabel(h) : ''}</span>`);
+  render($('#dlHeat'), html`${cells}<span></span>${ticks}`);
   const ins = s.insights;
-  $('#dlHeatNote').innerHTML = `En riskli ay <b>${ins.riskiest_month}</b>, en sakin ay <b>${ins.safest_month}</b>. Gün içinde risk en çok <b>${hourLabel(ins.peak_hour)}</b> civarında yükseliyor, en düşük <b>${hourLabel(ins.calmest_hour)}</b> civarında.`;
+  render($('#dlHeatNote'), html`En riskli ay <b>${ins.riskiest_month}</b>, en sakin ay <b>${ins.safest_month}</b>. Gün içinde risk en çok <b>${hourLabel(n0(ins.peak_hour))}</b> civarında yükseliyor, en düşük <b>${hourLabel(n0(ins.calmest_hour))}</b> civarında.`);
 }
 
 function renderMonth(s) {
   const d = s.last30;
-  const max = Math.max(40, ...d.map(x => x.ffwi_max));
-  $('#dlMonth').innerHTML = d.map(x => `<i style="height:${(x.ffwi_max / max) * 100}%;background:${BAND_COLOR[x.band]}" title="${dateLabel(x.day)} · en yüksek FFWI ${num(x.ffwi_max, 1)}"></i>`).join('');
-  $('#dlMonthNote').textContent = `Son 30 günde ${s.insights.high_days_last30} gün yüksek risk eşiğini (FFWI ≥ ${s.high_threshold}) aştı.`;
+  const max = Math.max(40, ...d.map(x => n0(x.ffwi_max)));
+  render($('#dlMonth'), html`${d.map(x => html`<i style="height:${(n0(x.ffwi_max) / max) * 100}%;background:${BAND_COLOR[x.band] || 'var(--green)'}" title="${dateLabel(x.day)} · en yüksek FFWI ${num(x.ffwi_max, 1)}"></i>`)}`);
+  $('#dlMonthNote').textContent = `Son 30 günde ${num(s.insights.high_days_last30)} gün yüksek risk eşiğini (FFWI ≥ ${num(s.high_threshold)}) aştı.`;
 }
 
 function renderModel(s) {
   const m = s.model;
-  const row = (name, r) => `<tr><td>${name}</td><td>${r.auc != null ? num(r.auc, 2) : '–'}</td><td>${num(r.precision, 2)}</td><td>${num(r.recall, 2)}</td><td>${num(r.f1, 2)}</td></tr>`;
-  const maxW = Math.max(...m.importance.map(i => Math.abs(i.weight)));
-  $('#dlModel').innerHTML = `
+  const row = (name, r) => html`<tr><td>${name}</td><td>${r.auc != null ? num(r.auc, 2) : '–'}</td><td>${num(r.precision, 2)}</td><td>${num(r.recall, 2)}</td><td>${num(r.f1, 2)}</td></tr>`;
+  const maxW = Math.max(1e-9, ...m.importance.map(i => Math.abs(n0(i.weight))));
+  render($('#dlModel'), html`
     <p class="dl-q">${m.question}</p>
     <div class="scroll"><table class="dl-table">
       <thead><tr><th>Yöntem</th><th>AUC</th><th>Kesinlik</th><th>Duyarlılık</th><th>F1</th></tr></thead>
       <tbody>
         ${row('Model: sıcaklık + nem + saat + mevsim', m.metrics)}
-        ${row(`Maket kuralı: ${m.baseline_rule.name.toLowerCase()}`, m.baseline_rule)}
+        ${row(`Maket kuralı: ${String(m.baseline_rule.name).toLocaleLowerCase('tr')}`, m.baseline_rule)}
         ${row('Rüzgâr sensörü de olsaydı', m.with_wind)}
       </tbody></table></div>
-    <p class="dl-small">Eğitim ${m.train_period[0].slice(0, 4)}–${m.train_period[1].slice(0, 4)}, test ${m.test_period[0]} → ${m.test_period[1]} (${num(m.test_rows)} saat, model bu dönemi hiç görmedi). Test döneminde saatlerin ${pct(m.base_rate)}'i yüksek riskli.</p>
-    <div class="dl-imp">${m.importance.map(i => `<div><span>${i.feature}</span><i style="width:${(Math.abs(i.weight) / maxW) * 100}%;background:${i.weight > 0 ? '#f08a4b' : 'var(--green)'}"></i><b>${i.weight > 0 ? '+' : '−'}${num(Math.abs(i.weight), 2)}</b></div>`).join('')}</div>
-    <p class="dl-small">Turuncu çubuk riski artıran, yeşil çubuk azaltan etkiyi gösterir.</p>`;
+    <p class="dl-small">Eğitim ${String(m.train_period[0]).slice(0, 4)}–${String(m.train_period[1]).slice(0, 4)}, test ${m.test_period[0]} → ${m.test_period[1]} (${num(m.test_rows)} saat, model bu dönemi hiç görmedi). Test döneminde saatlerin ${pct(m.base_rate)}'i yüksek riskli.</p>
+    <div class="dl-imp">${m.importance.map(i => html`<div><span>${i.feature}</span><i style="width:${(Math.abs(n0(i.weight)) / maxW) * 100}%;background:${n0(i.weight) > 0 ? '#f08a4b' : 'var(--green)'}"></i><b>${n0(i.weight) > 0 ? '+' : '−'}${num(Math.abs(n0(i.weight)), 2)}</b></div>`)}</div>
+    <p class="dl-small">Turuncu çubuk riski artıran, yeşil çubuk azaltan etkiyi gösterir.</p>`);
 }
 
 export function renderDataLab(s) {

@@ -31,10 +31,25 @@ MEASURES = ["temperature_c", "humidity_pct", "wind_kmh", "precipitation_mm"]
 
 
 def read_raw_file(path: Path, source: str) -> pd.DataFrame:
-    """Bir ham dosyayı (envelope içindeki payload.hourly) tabloya çevirir."""
+    """Bir ham dosyayı (envelope içindeki payload.hourly) tabloya çevirir.
+
+    Dış kaynaktan gelen veriye güvenmeyiz: beklenen alanlar yoksa ya da dizilerin
+    uzunlukları tutmuyorsa dosya reddedilir; sayı olması gereken her değer sayıya
+    zorlanır (sayı değilse eksik değer sayılıp karantinaya düşer).
+    """
     doc = json.loads(path.read_text(encoding="utf-8"))
-    hourly = doc["payload"]["hourly"]
-    df = pd.DataFrame(hourly).rename(columns=RENAME)
+    hourly = doc.get("payload", {}).get("hourly")
+    expected = {"time", *config.HOURLY_VARIABLES}
+    if not isinstance(hourly, dict) or not expected <= hourly.keys():
+        raise ValueError(f"{path.name}: beklenen alanlar yok ({sorted(expected)})")
+    lengths = {len(hourly[k]) for k in expected}
+    if len(lengths) != 1:
+        raise ValueError(f"{path.name}: alan uzunlukları tutmuyor {lengths}")
+    df = pd.DataFrame({k: hourly[k] for k in expected}).rename(columns=RENAME)
+    for col in MEASURES:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+    df["ts"] = pd.to_datetime(df["ts"], errors="coerce", format="%Y-%m-%dT%H:%M")
+    df = df[df["ts"].notna()]
     df["source"] = source
     df["partition"] = path.stem
     return df[["ts", *MEASURES, "source", "partition"]]

@@ -71,13 +71,15 @@ def _fit(train: pd.DataFrame, features: list[str]):
     return scaler, clf, float(best)
 
 
-def train(con) -> dict:
+def train(con) -> dict | None:
+    """Modeli eğitir. Henüz yeterli geçmiş veri yoksa (ilk günler) None döner; hat durmaz."""
     df = con.execute("SELECT * FROM core.hourly_risk WHERE NOT is_forecast").df()
     df = add_features(df)
     split = pd.Timestamp(config.TEST_FROM)
     tr, te = df[df["ts"] < split], df[df["ts"] >= split]
-    if tr["target"].nunique() < 2 or te.empty:
-        raise ValueError("Eğitim/test için yeterli veri yok.")
+    if tr["target"].nunique() < 2 or te["target"].nunique() < 2:
+        print("  (model atlandı: eğitim ve test için henüz yeterli geçmiş veri yok)")
+        return None
 
     scaler, clf, threshold = _fit(tr, BASE_FEATURES)
     prob = clf.predict_proba(scaler.transform(te[BASE_FEATURES]))[:, 1]

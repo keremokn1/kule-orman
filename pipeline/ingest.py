@@ -48,7 +48,7 @@ def _get_json(url: str, params: dict, attempts: int = 6) -> dict:
             time.sleep(wait)
             continue
         resp.raise_for_status()
-    raise RuntimeError(f"{url} {attempts} denemede de yanıt vermedi")
+    raise SourceUnavailable(f"{url} {attempts} denemede de yanıt vermedi")
 
 
 def _write_atomic(path, obj) -> None:
@@ -71,15 +71,24 @@ def _envelope(url: str, params: dict, payload: dict) -> dict:
     }
 
 
+class SourceUnavailable(RuntimeError):
+    """Kaynak (Open-Meteo) şu an yanıt vermiyor veya limit dolu."""
+
+
 def fetch_archive(today: date | None = None, refresh_recent: int = 2) -> list[str]:
-    """Eksik ayları ve son `refresh_recent` ayı indirir. İndirilen ayları döndürür."""
+    """Eksik ayları ve son `refresh_recent` ayı indirir. İndirilen ayları döndürür.
+
+    Sıra: önce en yeni aylar (site güncel kalsın), sonra eksik geçmiş aylar yeniden eskiye.
+    Servis limiti dolarsa o çalıştırmada durur ama ÇÖKMEZ: indirilenler kalır, eksikler
+    bir sonraki çalıştırmada tamamlanır (artımlı geçmiş doldurma / incremental backfill).
+    """
     today = today or date.today()
     end = today - timedelta(days=ARCHIVE_LAG_DAYS)
     start = date.fromisoformat(config.BACKFILL_START)
     parts = month_partitions(start, end)
     recent = {p[0] for p in parts[-refresh_recent:]}
     fetched = []
-    for key, first, last in parts:
+    for key, first, last in reversed(parts):
         path = config.RAW_ARCHIVE_DIR / f"{key}.json"
         if path.exists() and key not in recent:
             continue  # geçmiş ay zaten var, dokunma
@@ -93,15 +102,22 @@ def fetch_archive(today: date | None = None, refresh_recent: int = 2) -> list[st
             "timezone": config.TIMEZONE,
         }
         print(f"  ↓ arşiv {key}")
-        payload = _get_json(config.ARCHIVE_URL, params)
+        try:
+            payload = _get_json(config.ARCHIVE_URL, params)
+        except SourceUnavailable as exc:
+            print(f"  ! {exc}. Kalan aylar bir sonraki çalıştırmada indirilecek.")
+            break
         _write_atomic(path, _envelope(config.ARCHIVE_URL, params, payload))
         fetched.append(key)
-        time.sleep(1)  # servise nazik ol
+        time.sleep(2)  # servise nazik ol
     return fetched
 
 
-def fetch_forecast() -> None:
-    """Son 7 günü ve önümüzdeki 7 günü tek dosyada indirir (her çalıştırmada yenilenir)."""
+def fetch_forecast() -> bool:
+    """Son 7 günü ve önümüzdeki 7 günü tek dosyada indirir (her çalıştırmada yenilenir).
+
+    Başarısız olursa önceki tahmin dosyası olduğu gibi kalır; hat durmaz.
+    """
     params = {
         "latitude": config.LATITUDE,
         "longitude": config.LONGITUDE,
@@ -112,5 +128,10 @@ def fetch_forecast() -> None:
         "timezone": config.TIMEZONE,
     }
     print("  ↓ tahmin (geçmiş 7 gün + gelecek 7 gün)")
-    payload = _get_json(config.FORECAST_URL, params)
+    try:
+        payload = _get_json(config.FORECAST_URL, params)
+    except SourceUnavailable as exc:
+        print(f"  ! {exc}. Önceki tahmin dosyası kullanılacak.")
+        return False
     _write_atomic(config.RAW_FORECAST_FILE, _envelope(config.FORECAST_URL, params, payload))
+    return True

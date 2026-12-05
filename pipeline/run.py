@@ -42,7 +42,8 @@ def main() -> None:
 
     print("5 · Model")
     m = model.train(con)
-    print(f"  AUC {m['metrics'].get('auc')} · F1 {m['metrics']['f1']} (maket kuralı F1 {m['baseline_rule']['f1']})")
+    if m:
+        print(f"  AUC {m['metrics'].get('auc')} · F1 {m['metrics']['f1']} (maket kuralı F1 {m['baseline_rule']['f1']})")
 
     print("6 · Dışa aktarma")
     export.export(export.build_summary(con, m, quality))

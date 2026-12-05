@@ -11,7 +11,8 @@ import { questions, fallback } from './data/bilge-data.js';
 import { projectConfig } from './config.js';
 import { imageSlots } from './data/images.js';
 import { initScene } from './scene.js';
-import { loadSummary, renderDataLab, dataQuestions, modelProbability } from './data-lab.js';
+import { loadSummary, renderDataLab, dataQuestions } from './data-lab.js';
+import { modelProbability, parseConditions, isModelQuestion, answerModelQuestion } from './bilge-model.js';
 
 // Tarayıcı depolaması kapalıysa (gizli mod, bazı gömülü görünümler) hata vermeden devam et.
 const store = {
@@ -21,6 +22,7 @@ const store = {
 };
 let dataQs = [];      // Bilge'nin veri soruları (summary.json yüklenince dolar)
 let kuleModel = null; // gerçek veriyle eğitilmiş model katsayıları
+let kuleSummary = null; // veri hattının ürettiği özet (Bilge'nin modele sor özelliği için)
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -154,6 +156,16 @@ function renderQuestions() {
     const button = document.createElement('button'); button.className = 'question-chip'; button.type = 'button'; button.textContent = item.q;
     button.addEventListener('click', () => ask(item)); questionList.append(button);
   });
+  if (kuleModel) {
+    // Modele serbest soru: örnek cümleyi kutuya yazar, kullanıcı değerleri değiştirip gönderir
+    const tryModel = document.createElement('button'); tryModel.className = 'question-chip question-chip--model'; tryModel.type = 'button';
+    tryModel.textContent = 'Modele kendi koşulunu sor ✎';
+    tryModel.addEventListener('click', () => {
+      input.value = 'Ağustosta öğleden sonra 38 derece ve %20 nemde risk ne olur?';
+      input.focus(); input.select();
+    });
+    questionList.append(tryModel);
+  }
 }
 renderQuestions();
 function openChat() {
@@ -186,7 +198,13 @@ function findAnswer(text) {
 }
 form.addEventListener('submit', event => {
   event.preventDefault(); const text = input.value.trim(); if (!text) return;
-  const match = findAnswer(text); input.value = '';
+  input.value = '';
+  // Önce: cümlede sıcaklık/nem varsa ve risk soruluyorsa modeli çalıştır
+  if (isModelQuestion(parseConditions(text), text)) {
+    ask({ q: text, answer: answerModelQuestion(text, kuleSummary), target: 'veri' }, text);
+    return;
+  }
+  const match = findAnswer(text);
   if (match) ask(match, text);
   else { addBubble(fallback, 'bot'); renderQuestions(); chatMessages.scrollTop = chatMessages.scrollHeight; }
 });
@@ -573,6 +591,7 @@ loadSummary().then(summary => {
   renderDataLab(summary);
   if (!summary) return;
   kuleModel = summary.model;
+  kuleSummary = summary;
   dataQs = dataQuestions(summary);
   renderQuestions();
   updateModelLine();

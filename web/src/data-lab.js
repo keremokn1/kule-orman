@@ -49,17 +49,8 @@ export async function loadSummary() {
   } catch { return null; }
 }
 
-// Lojistik regresyon: Python'daki model.predict_proba ile aynı hesap.
-export function modelProbability(model, temperature, humidity, hour, month) {
-  const x = {
-    temperature_c: temperature, humidity_pct: humidity,
-    hour_sin: Math.sin(2 * Math.PI * hour / 24), hour_cos: Math.cos(2 * Math.PI * hour / 24),
-    month_sin: Math.sin(2 * Math.PI * (month - 1) / 12), month_cos: Math.cos(2 * Math.PI * (month - 1) / 12),
-  };
-  let z = model.intercept;
-  model.features.forEach((f, i) => { z += model.coef[i] * (x[f] - model.mean[i]) / model.scale[i]; });
-  return 1 / (1 + Math.exp(-z));
-}
+// Model hesabı bilge-model.js içinde (tek bir yerde, testli).
+export { modelProbability } from './bilge-model.js';
 
 function renderPipeline(s) {
   const q = s?.quality;

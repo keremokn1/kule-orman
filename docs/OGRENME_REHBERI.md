@@ -93,6 +93,31 @@ FROM core.hourly_risk WHERE month = 7 GROUP BY 1;
 2. `tests/test_validate.py`'ye yeni bir test ekle: rüzgâr −5 km/sa olursa karantinaya düşüyor mu?
 3. Bir testi bilerek boz, push et ve workflow'un nasıl durduğunu gör.
 
+---
+
+## Bonus · Bilge modelle nasıl konuşuyor?
+
+**Oku:** `web/src/bilge-model.js` (yukarıdan aşağı, üç bölüm), `web/tests/bilge-model.test.js`
+
+Bilge bir dil modeli (ChatGPT gibi) değildir. "Ağustosta öğleden sonra 38 derece ve %20 nemde risk ne olur?" cümlesini üç adımda cevaplar:
+
+1. **Ayıkla (parsing):** Düzenli ifadeler (*regex*) cümledeki kalıpları bulur: `38 derece` → sıcaklık, `%20` → nem, `ağustos` → 8. ay, `öğleden sonra` → saat 15. Türkçe ekler (*ağustos**ta***) sorun olmasın diye metin önce sadeleştirilir (`normalize`).
+2. **Hesapla (inference):** Veri hattının eğittiği lojistik regresyonun katsayıları `summary.json`'dan gelir. Her özellik standartlaştırılır `(x − ortalama) / ölçek`, katsayıyla çarpılır, toplanır (`z`) ve `1 / (1 + e^(−z))` ile 0–1 arası olasılığa çevrilir. Python'daki `model.predict_proba` ile birebir aynı hesap.
+3. **Açıkla (explainability):** Her özelliğin `z`'ye katkısı ayrı ayrı bilinir. En büyük katkıyı yapan özellik "sonucu en çok … yukarı/aşağı çekiyor" cümlesine dönüşür. Saat ve ayın sin/cos parçaları tek bir "saat" ve "mevsim" etkisi olarak toplanır.
+
+Ayrıca: verilmeyen değer o ayın gerçek ortalamasıyla tamamlanır ve bu kullanıcıya söylenir. Gerçek dışı değerler (300 °C) reddedilir. Cümlede risk sorulmuyorsa ("Testlerde nem %80'e çıkınca ne oldu?") model değil, hazır cevap devreye girer.
+
+**Kendin dene**
+1. `cd web && npm test` çalıştır. Sonra `parseConditions` için yeni bir test yaz: "Eylül sabahı 24 derece, %55 nem".
+2. "Rüzgâr 30 km/sa" gibi bir ifadeyi de ayıklayan bir regex ekle. (Model rüzgârı bilmiyor. Bunu kullanıcıya nasıl söylerdin?)
+3. Tarayıcı konsolunda `modelProbability` değerini Python'daki `model.predict_proba` ile aynı girdilerle karşılaştır.
+
+**Kendine sor**
+- Neden bir dil modeli API'si kullanmadık? (İpucu: maliyet, gizlilik, güvenlik, uydurma cevap riski)
+- Bu yaklaşımın sınırı ne? Hangi soruları anlayamaz?
+
+---
+
 **Mülakat anlatımı (ezberle, kendi cümlelerinle söyle)**
 
 > *Bu projede bir orman yangını erken uyarı maketini gerçek veriye bağladım. GitHub Actions her sabah Manavgat'ın saatlik hava verisini çekiyor. Her satır doğrulanıyor, bozuk satırlar silinmeden nedeniyle karantinaya alınıyor. Veri DuckDB'ye yükleniyor ve SQL ile Fosberg yangın hava indeksi hesaplanıyor. Sonra şu soruyu sordum: maketin sadece sıcaklık ve nem ölçen sensörü riski ne kadar tahmin edebilir? Lojistik regresyonu zamana göre bölerek test ettim ve maketin sabit eşik kuralıyla karşılaştırdım. En önemli bulgu, rüzgâr ölçümünün eksikliğinin modelin en büyük zayıflığı olmasıydı.*

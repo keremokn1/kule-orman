@@ -124,7 +124,9 @@ export function renderDataLab(s) {
   root.classList.toggle('is-empty', !s);
   renderPipeline(s);
   if (!s) return;
-  renderToday(s); renderHeatmap(s); renderMonth(s); renderModel(s);
+  renderToday(s); renderHeatmap(s); renderMonth(s);
+  if (s.model) renderModel(s);
+  else $('#dlModel').textContent = 'Model, eğitim ve test için yeterli geçmiş veri biriktiğinde otomatik olarak eğitilecek. Veri hattı her gün eksik ayları tamamlıyor.';
 }
 
 // Bilge'nin veri soruları: cevaplar her açılışta güncel rakamlardan üretilir.
@@ -140,8 +142,8 @@ export function dataQuestions(s) {
       answer: `${s.data_range[0].slice(0, 4)}'dan beri verilere göre en riskli ay ${ins.riskiest_month}: saatlerin ${pct(ins.riskiest_month_high_share)}'i yüksek riskli. En sakin ay ${ins.safest_month}. Yaz aylarında (Haziran–Eylül) yüksek riskli saat oranı ${pct(ins.summer_high_share)}, kışın ${pct(ins.winter_high_share)}.` },
     { q: 'Günün hangi saati daha riskli?', keys: ['saat', 'öğlen', 'gece', 'sabah', 'akşam', 'hangi saat'], target: 'veri',
       answer: `Risk gün içinde en çok ${hourLabel(ins.peak_hour)} civarında yükseliyor: sıcaklık en yüksek, nem en düşük ve rüzgâr güçlü. En düşük risk ${hourLabel(ins.calmest_hour)} civarında, gece nem yükselince.` },
-    { q: 'Yapay zekâ modeli ne kadar doğru?', keys: ['model', 'doğru', 'yapay', 'zeka', 'zekâ', 'ai', 'öğren'], target: 'veri',
-      answer: `Model yalnızca maketin ölçebildiği sıcaklık ve nemle, saat ve mevsimi de kullanarak yüksek riskli saatleri tahmin ediyor. Hiç görmediği test döneminde AUC ${num(m.metrics.auc, 2)}, F1 ${num(m.metrics.f1, 2)}; maketin sabit eşik kuralının F1'i ${num(m.baseline_rule.f1, 2)}. Rüzgâr sensörü eklenseydi F1 ${num(m.with_wind.f1, 2)} olurdu: en büyük eksiğimiz rüzgâr ölçümü.` },
+    ...(m ? [{ q: 'Yapay zekâ modeli ne kadar doğru?', keys: ['model', 'doğru', 'yapay', 'zeka', 'zekâ', 'ai', 'öğren'], target: 'veri',
+      answer: `Model yalnızca maketin ölçebildiği sıcaklık ve nemle, saat ve mevsimi de kullanarak yüksek riskli saatleri tahmin ediyor. Hiç görmediği test döneminde AUC ${num(m.metrics.auc, 2)}, F1 ${num(m.metrics.f1, 2)}; maketin sabit eşik kuralının F1'i ${num(m.baseline_rule.f1, 2)}. Rüzgâr sensörü eklenseydi F1 ${num(m.with_wind.f1, 2)} olurdu: en büyük eksiğimiz rüzgâr ölçümü.` }] : []),
     { q: 'Veriler nereden geliyor?', keys: ['veri', 'nereden', 'kaynak', 'open-meteo', 'pipeline', 'github', 'nasıl toplan'], target: 'veri',
       answer: `GitHub Actions her sabah ${s.location.name}'ın saatlik sıcaklık, nem, rüzgâr ve yağış verisini Open-Meteo'dan çekiyor. Veri doğrulanıyor (bozuk satırlar silinmeden karantinaya alınıyor), DuckDB veri ambarına yükleniyor, SQL ile risk indeksi hesaplanıyor, model yeniden eğitiliyor ve bu sayfa güncelleniyor. Şu an ${num(s.quality.rows_total)} saatlik kayıt var.` },
     { q: 'Rekor riskli gün hangisiydi?', keys: ['rekor', 'en yüksek', 'en kötü', 'en tehlikeli'], target: 'veri',

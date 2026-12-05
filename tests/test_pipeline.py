@@ -31,3 +31,15 @@ def test_js_style_prediction_matches_sklearn(sandbox):
     p_hot = model.predict_proba(s["model"], 37, 15, 15, 8)
     p_cold = model.predict_proba(s["model"], 8, 85, 4, 1)
     assert 0 <= p_cold < p_hot <= 1
+
+
+def test_rate_limit_does_not_crash_ingest(sandbox, monkeypatch):
+    """Kaynak limit dolu (429) derse hat çökmez, eldeki veriyle devam eder."""
+    from pipeline import ingest
+
+    def always_busy(*args, **kwargs):
+        raise ingest.SourceUnavailable("limit dolu")
+
+    monkeypatch.setattr(ingest, "_get_json", always_busy)
+    assert ingest.fetch_archive() == []
+    assert ingest.fetch_forecast() is False

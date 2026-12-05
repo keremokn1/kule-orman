@@ -1,0 +1,7 @@
+__pycache__/
+.pytest_cache/
+data/warehouse.duckdb
+data/raw/**/*.tmp
+web/node_modules/
+web/dist/
+.DS_Store

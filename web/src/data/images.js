@@ -1,0 +1,18 @@
+export const imageSlots = {
+  'hero-maket': './img/hero-maket.webp',
+  taban: './img/taban.webp',
+  magara: './img/magara.webp',
+  kule: './img/kule.webp',
+  agaclar: './img/agaclar.webp',
+  dht22: './img/dht22.webp',
+  mq2: './img/mq2.webp',
+  'ir-alev': './img/ir-alev.webp',
+  esp32: './img/esp32.webp',
+  'led-yesil': './img/led-yesil.webp',
+  'led-sari': './img/led-sari.webp',
+  'led-kirmizi': './img/led-kirmizi.webp',
+  nehir: './img/nehir.webp',
+  yalitim: './img/yalitim.webp',
+  kamuflaj: './img/kamuflaj.webp',
+  test: './img/test.webp',
+};

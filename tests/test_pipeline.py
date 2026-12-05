@@ -59,4 +59,4 @@ def test_network_timeout_is_retried_then_skipped(sandbox, monkeypatch):
     monkeypatch.setattr(ingest.requests, "get", slow)
     monkeypatch.setattr(ingest.time, "sleep", lambda s: None)
     assert ingest.fetch_archive() == []
-    assert len(calls) == 6
+    assert len(calls) == 4

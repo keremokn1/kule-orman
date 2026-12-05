@@ -3,7 +3,7 @@ name: Veri hattı ve site
 
 on:
   schedule:
-    - cron: "30 3 * * *"   # her gün 06:30 (Türkiye saati)
+    - cron: "30 3,9,15,21 * * *"   # günde 4 kez (06:30, 12:30, 18:30, 00:30 Türkiye saati)
   workflow_dispatch:        # Actions sekmesinden elle de çalıştırılabilir
   push:
     branches: [main]
@@ -14,11 +14,12 @@ permissions:
 
 concurrency:
   group: pipeline
-  cancel-in-progress: false
+  cancel-in-progress: true   # yeni çalıştırma, takılı kalan eskisini durdurur
 
 jobs:
   pipeline:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     permissions:
       contents: write
     steps:

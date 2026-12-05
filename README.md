@@ -21,7 +21,7 @@ flowchart LR
     E -->|5 · Model| M[Lojistik regresyon]
     F & M -->|6 · Dışa aktarma| S[summary.json]
     S --> W[Site + Bilge]
-    G[GitHub Actions<br/>her gün 06:30] -.çalıştırır.-> A
+    G[GitHub Actions<br/>günde 4 kez] -.çalıştırır.-> A
 ```
 
 | Adım | Dosya | Ne yapar |
@@ -68,7 +68,7 @@ npm run dev                    # http://localhost:5173
 
 ## GitHub'da otomatik çalıştırma
 
-`.github/workflows/pipeline.yml` her sabah 06:30'da (ve her push'ta) testleri çalıştırır, veri hattını işletir, yeni veriyi depoya kaydeder ve siteyi GitHub Pages'e yayınlar.
+`.github/workflows/pipeline.yml` günde dört kez (ve her push'ta) testleri çalıştırır, veri hattını işletir, yeni veriyi depoya kaydeder ve siteyi GitHub Pages'e yayınlar.
 
 İlk kurulumda bir kez: **Settings → Pages → Source: GitHub Actions** seçin. Sonra **Actions → Veri hattı ve site → Run workflow** ile ilk çalıştırmayı başlatın. İlk çalıştırma 2019'dan bugüne tüm geçmişi indirir (birkaç dakika sürer).
 

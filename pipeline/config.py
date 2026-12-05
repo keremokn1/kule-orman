@@ -26,6 +26,9 @@ HOURLY_VARIABLES = [
 # Geçmiş verinin başlangıcı. İlk çalıştırmada buradan bugüne kadar çekilir (backfill).
 BACKFILL_START = "2019-01-01"
 
+# Bir çalıştırmada indirmeye en fazla bu kadar süre harcanır; kalan aylar sonraki çalıştırmaya kalır.
+INGEST_BUDGET_SECONDS = 600
+
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 

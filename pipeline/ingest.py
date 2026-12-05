@@ -36,12 +36,12 @@ def month_partitions(start: date, end: date) -> list[tuple[str, date, date]]:
     return parts
 
 
-def _get_json(url: str, params: dict, attempts: int = 6) -> dict:
+def _get_json(url: str, params: dict, attempts: int = 4) -> dict:
     """İsteği yapar; limit (429) veya sunucu hatasında bekleyip tekrar dener."""
     for i in range(attempts):
         try:
             # (bağlanma, okuma) zaman aşımı: servis yavaşsa sonsuza kadar beklemeyiz
-            resp = requests.get(url, params=params, timeout=(10, 120))
+            resp = requests.get(url, params=params, timeout=(10, 60))
         except requests.RequestException as exc:  # zaman aşımı, bağlantı kopması vb.
             wait = 10 * (i + 1)
             print(f"  ! ağ hatası ({type(exc).__name__}), {wait} sn sonra tekrar denenecek")
@@ -95,7 +95,11 @@ def fetch_archive(today: date | None = None, refresh_recent: int = 2) -> list[st
     parts = month_partitions(start, end)
     recent = {p[0] for p in parts[-refresh_recent:]}
     fetched = []
+    started = time.monotonic()
     for key, first, last in reversed(parts):
+        if time.monotonic() - started > config.INGEST_BUDGET_SECONDS:
+            print(f"  ! {config.INGEST_BUDGET_SECONDS} sn süre sınırı doldu. Kalan aylar sonraki çalıştırmada indirilecek.")
+            break
         path = config.RAW_ARCHIVE_DIR / f"{key}.json"
         if path.exists() and key not in recent:
             continue  # geçmiş ay zaten var, dokunma

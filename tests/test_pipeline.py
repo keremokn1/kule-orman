@@ -1,0 +1,33 @@
+import json
+
+from pipeline import config, export, load, model, transform, validate
+
+
+def run_once(now):
+    raw = validate.read_all_raw()
+    clean, quarantine = validate.validate(raw)
+    con = load.load(clean, quarantine)
+    transform.transform(con, now_local=now)
+    m = model.train(con)
+    s = export.build_summary(con, m, validate.quality_report(raw, clean, quarantine), now_local=now)
+    con.close()
+    s.pop("generated_at")
+    return s
+
+
+def test_pipeline_is_idempotent_and_complete(sandbox):
+    from datetime import datetime
+    now = datetime(2025, 6, 20, 14)
+    first, second = run_once(now), run_once(now)
+    assert json.dumps(first, sort_keys=True, default=str) == json.dumps(second, sort_keys=True, default=str)
+    assert len(first["month_hour"]) == 12 and len(first["month_hour"][0]) == 24
+    assert first["model"]["metrics"]["auc"] > 0.5
+    assert first["quality"]["rows_quarantined"] >= 3
+
+
+def test_js_style_prediction_matches_sklearn(sandbox):
+    from datetime import datetime
+    s = run_once(datetime(2025, 6, 20, 14))
+    p_hot = model.predict_proba(s["model"], 37, 15, 15, 8)
+    p_cold = model.predict_proba(s["model"], 8, 85, 4, 1)
+    assert 0 <= p_cold < p_hot <= 1

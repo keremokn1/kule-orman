@@ -1,9 +1,24 @@
+// Yazı tipleri siteyle birlikte sunulur: dış sunucuya (Google Fonts) istek gitmez.
+import '@fontsource/dm-sans/400.css';
+import '@fontsource/dm-sans/500.css';
+import '@fontsource/dm-sans/600.css';
+import '@fontsource/dm-sans/700.css';
+import '@fontsource/dm-mono/400.css';
+import '@fontsource/dm-mono/500.css';
+import '@fontsource/instrument-serif/400.css';
+import '@fontsource/instrument-serif/400-italic.css';
 import { questions, fallback } from './data/bilge-data.js';
 import { projectConfig } from './config.js';
 import { imageSlots } from './data/images.js';
 import { initScene } from './scene.js';
 import { loadSummary, renderDataLab, dataQuestions, modelProbability } from './data-lab.js';
 
+// Tarayıcı depolaması kapalıysa (gizli mod, bazı gömülü görünümler) hata vermeden devam et.
+const store = {
+  get(key) { try { return store.get(key); } catch { return null; } },
+  set(key, value) { try { store.set(key, value); } catch { /* yok say */ } },
+  del(key) { try { store.del(key); } catch { /* yok say */ } },
+};
 let dataQs = [];      // Bilge'nin veri soruları (summary.json yüklenince dolar)
 let kuleModel = null; // gerçek veriyle eğitilmiş model katsayıları
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -70,6 +85,13 @@ else {
   $$('.reveal').forEach(el => reveal.observe(el));
 }
 
+// Fotoğraf yüklenemezse gizle (eskiden HTML içindeki onerror ile yapılıyordu; CSP buna izin vermez).
+$$('img[data-hide-on-error]').forEach(img => {
+  const hide = () => { img.hidden = true; };
+  if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) hide();
+  img.addEventListener('error', hide);
+});
+
 // The background canvas shows the scroll-driven diorama journey (see scene.js).
 initScene($('#scene'));
 
@@ -116,7 +138,9 @@ function updateModelLine() {
   const now = new Date();
   const p = modelProbability(kuleModel, +temp.value, +humidity.value, now.getHours(), now.getMonth() + 1);
   line.hidden = false;
-  line.innerHTML = `Gerçek Manavgat verisiyle eğitilen model, bu sıcaklık ve nemde şu saat için yüksek yangın hava riski olasılığını <b>%${Math.round(p * 100)}</b> buluyor.`;
+  const strong = document.createElement('b');
+  strong.textContent = `%${Math.round(p * 100)}`;
+  line.replaceChildren('Gerçek Manavgat verisiyle eğitilen model, bu sıcaklık ve nemde şu saat için yüksek yangın hava riski olasılığını ', strong, ' buluyor.');
 }
 [temp, humidity, smoke, flame].forEach(input => input.addEventListener('input', () => updateSimulation()));
 updateSimulation(false);
@@ -125,7 +149,7 @@ updateSimulation(false);
 const launcher = $('#owlLauncher'), chatPanel = $('#chatPanel'), chatClose = $('#chatClose'), chatMessages = $('#chatMessages'), questionList = $('#questionList'), form = $('#chatForm'), input = $('#chatInput');
 let typingTimer;
 function renderQuestions() {
-  questionList.innerHTML = '';
+  questionList.replaceChildren();
   [...questions, ...dataQs].forEach(item => {
     const button = document.createElement('button'); button.className = 'question-chip'; button.type = 'button'; button.textContent = item.q;
     button.addEventListener('click', () => ask(item)); questionList.append(button);
@@ -188,11 +212,11 @@ if (matchMedia('(pointer:fine)').matches && !reduceMotion) {
 // Ambient forest audio (wind bed and bird notes), started only by explicit user gesture.
 const soundToggle = $('#soundToggle'), soundMode = $('#soundMode'), soundVolume = $('#soundVolume');
 let audioContext = null, soundOn = false, soundTimer = null, ambientNodes = [], masterGain = null, windGainNode = null;
-let savedAudio = {};try{savedAudio=JSON.parse(localStorage.getItem('kule-audio')||'{}')||{}}catch{localStorage.removeItem('kule-audio')}
+let savedAudio = {};try{savedAudio=JSON.parse(store.get('kule-audio')||'{}')||{}}catch{store.del('kule-audio')}
 if (savedAudio.mode) soundMode.value = savedAudio.mode;
 if (Number.isFinite(savedAudio.volume)) soundVolume.value = String(savedAudio.volume);
 $('#volumeValue').value = `${soundVolume.value}%`;
-function persistAudio() { localStorage.setItem('kule-audio', JSON.stringify({ mode: soundMode.value, volume: Number(soundVolume.value) })); }
+function persistAudio() { store.set('kule-audio', JSON.stringify({ mode: soundMode.value, volume: Number(soundVolume.value) })); }
 function applyAudioSettings() {
   $('#volumeValue').value = `${soundVolume.value}%`;
   if (!audioContext || !masterGain) return;
@@ -282,10 +306,10 @@ let lastZoneSpawned = '';
 let lastZoneObserved = '';
 let storedKinds = [];
 try {
-  const saved = JSON.parse(localStorage.getItem('kule-fauna-seen') || '[]');
+  const saved = JSON.parse(store.get('kule-fauna-seen') || '[]');
   if (Array.isArray(saved)) storedKinds = saved;
 } catch {
-  localStorage.removeItem('kule-fauna-seen');
+  store.del('kule-fauna-seen');
 }
 const seenKinds = new Set(storedKinds.filter(name => faunaKinds.some(kind => kind.name === name)));
 function renderJournal() {
@@ -296,10 +320,10 @@ renderJournal();
 function recordSpecies(name) {
   if (seenKinds.has(name)) return;
   seenKinds.add(name);
-  localStorage.setItem('kule-fauna-seen', JSON.stringify([...seenKinds]));
+  store.set('kule-fauna-seen', JSON.stringify([...seenKinds]));
   renderJournal();
-  if (seenKinds.size === faunaKinds.length && !localStorage.getItem('kule-fauna-complete-six')) {
-    localStorage.setItem('kule-fauna-complete-six', '1');
+  if (seenKinds.size === faunaKinds.length && !store.get('kule-fauna-complete-six')) {
+    store.set('kule-fauna-complete-six', '1');
     addBubble('Altı türün de izini buldun! Orman seni tanıyor artık. Gözlem merakını hiç kaybetme.', 'bot');
     const toast = $('#toast');
     toast.textContent = 'ORMAN DEFTERİ TAMAMLANDI · Bilge seninle gurur duyuyor.';

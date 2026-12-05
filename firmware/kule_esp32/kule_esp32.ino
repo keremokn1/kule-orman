@@ -17,10 +17,11 @@
 */
 #include <WiFi.h>
 #include <DHT.h>
+#include "secrets.h"   // secrets.example.h'yi kopyala; bu dosya depoya girmez
 
 // ---- Ayarlar (kalibrasyon değerleri kodun başında, sunumdaki tasarım notu) ----
-const char* WIFI_SSID = "AG_ADI";
-const char* WIFI_PASS = "AG_SIFRESI";
+const char* WIFI_SSID = WIFI_SSID_VALUE;
+const char* WIFI_PASS = WIFI_PASS_VALUE;
 
 const float TEMP_YELLOW = 35.0, TEMP_RED = 45.0;   // °C
 const float SMOKE_YELLOW = 300, SMOKE_RED = 800;   // ppm (yaklaşık)

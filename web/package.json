@@ -10,7 +10,7 @@
     "test": "node --test tests/*.test.js"
   },
   "devDependencies": {
-    "vite": "^6.4.6"
+    "vite": "^8.4.1"
   },
   "dependencies": {
     "@fontsource/dm-mono": "^5.3.0",

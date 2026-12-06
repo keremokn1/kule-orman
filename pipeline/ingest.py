@@ -41,14 +41,17 @@ def _get_json(url: str, params: dict, attempts: int = 4) -> dict:
     for i in range(attempts):
         try:
             # (bağlanma, okuma) zaman aşımı: servis yavaşsa sonsuza kadar beklemeyiz
-            resp = requests.get(url, params=params, timeout=(10, 60))
+            resp = requests.get(url, params=params, timeout=(10, 60), stream=True)
         except requests.RequestException as exc:  # zaman aşımı, bağlantı kopması vb.
             wait = 10 * (i + 1)
             print(f"  ! ağ hatası ({type(exc).__name__}), {wait} sn sonra tekrar denenecek")
             time.sleep(wait)
             continue
         if resp.status_code == 200:
-            return resp.json()
+            try:
+                return json.loads(_read_limited(resp, config.MAX_RESPONSE_BYTES))
+            finally:
+                resp.close()
         if resp.status_code in (429, 500, 502, 503, 504):
             wait = 10 * (i + 1)
             print(f"  ! {resp.status_code}, {wait} sn sonra tekrar denenecek")
@@ -76,6 +79,23 @@ def _envelope(url: str, params: dict, payload: dict) -> dict:
         },
         "payload": payload,
     }
+
+
+class ResponseTooLarge(ValueError):
+    """Yanıt beklenenden çok büyük: belleği ve diski korumak için reddedilir."""
+
+
+def _read_limited(resp, limit: int) -> bytes:
+    """Yanıtı parça parça okur; sınırı aşarsa okumayı keser."""
+    declared = resp.headers.get("Content-Length")
+    if declared and declared.isdigit() and int(declared) > limit:
+        raise ResponseTooLarge(f"yanıt {int(declared):,} bayt, sınır {limit:,}")
+    body = bytearray()
+    for chunk in resp.iter_content(chunk_size=64 * 1024):
+        body.extend(chunk)
+        if len(body) > limit:
+            raise ResponseTooLarge(f"yanıt {limit:,} bayt sınırını aştı")
+    return bytes(body)
 
 
 class SourceUnavailable(RuntimeError):
@@ -118,6 +138,9 @@ def fetch_archive(today: date | None = None, refresh_recent: int = 2) -> list[st
         except SourceUnavailable as exc:
             print(f"  ! {exc}. Kalan aylar bir sonraki çalıştırmada indirilecek.")
             break
+        except ValueError as exc:  # çok büyük ya da JSON olmayan yanıt: bu ayı atla, kaydetme
+            print(f"  ! {key} geçersiz yanıt ({exc}), atlandı.")
+            continue
         _write_atomic(path, _envelope(config.ARCHIVE_URL, params, payload))
         fetched.append(key)
         time.sleep(2)  # servise nazik ol
@@ -143,6 +166,9 @@ def fetch_forecast() -> bool:
         payload = _get_json(config.FORECAST_URL, params)
     except SourceUnavailable as exc:
         print(f"  ! {exc}. Önceki tahmin dosyası kullanılacak.")
+        return False
+    except ValueError as exc:  # çok büyük ya da JSON olmayan yanıt
+        print(f"  ! tahmin yanıtı geçersiz ({exc}). Önceki tahmin dosyası kullanılacak.")
         return False
     _write_atomic(config.RAW_FORECAST_FILE, _envelope(config.FORECAST_URL, params, payload))
     return True

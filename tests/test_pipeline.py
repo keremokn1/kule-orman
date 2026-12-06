@@ -60,3 +60,39 @@ def test_network_timeout_is_retried_then_skipped(sandbox, monkeypatch):
     monkeypatch.setattr(ingest.time, "sleep", lambda s: None)
     assert ingest.fetch_archive() == []
     assert len(calls) == 4
+
+
+class _FakeResp:
+    def __init__(self, body: bytes, declared: str | None = None):
+        self.status_code = 200
+        self._body = body
+        self.headers = {"Content-Length": declared} if declared else {}
+
+    def iter_content(self, chunk_size):
+        for i in range(0, len(self._body), chunk_size):
+            yield self._body[i:i + chunk_size]
+
+    def close(self):
+        pass
+
+
+def test_oversized_response_is_rejected_and_not_saved(sandbox, monkeypatch):
+    """Sınırı aşan yanıt belleğe tamamen alınmadan kesilir ve diske yazılmaz."""
+    from pipeline import config, ingest
+    monkeypatch.setattr(config, "MAX_RESPONSE_BYTES", 1000)
+    # Başlıkta boyut yazmasa bile (sıkıştırılmış/parçalı yanıt) okuma sırasında kesilmeli
+    monkeypatch.setattr(ingest.requests, "get", lambda *a, **k: _FakeResp(b"[" + b"1," * 5000 + b"1]"))
+    monkeypatch.setattr(ingest.time, "sleep", lambda s: None)
+    before = {p: p.stat().st_mtime_ns for p in config.RAW_ARCHIVE_DIR.glob("*.json")}
+    fetched = ingest.fetch_archive()
+    assert fetched == []
+    after = {p: p.stat().st_mtime_ns for p in config.RAW_ARCHIVE_DIR.glob("*.json")}
+    assert after == before  # hiçbir dosya yazılmadı ya da değişmedi
+    assert ingest.fetch_forecast() is False
+
+
+def test_declared_size_is_checked_before_reading():
+    from pipeline import ingest
+    import pytest as _pt
+    with _pt.raises(ingest.ResponseTooLarge):
+        ingest._read_limited(_FakeResp(b"{}", declared="999999999"), 1000)

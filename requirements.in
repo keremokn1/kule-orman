@@ -1,0 +1,9 @@
+# Doğrudan bağımlılıklar. Bunu düzenle, sonra kilit dosyasını yeniden üret:
+#   pip-compile --generate-hashes --allow-unsafe requirements.in
+# requirements.txt bu dosyadan üretilir: tüm alt bağımlılıklar sürüm + hash ile kilitlidir.
+requests==2.34.2
+pandas==3.1.2
+duckdb==2.0.1
+scikit-learn==1.9.1
+pytest==9.2.0
+pip-audit==2.10.1

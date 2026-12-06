@@ -9,9 +9,9 @@ Bir güvenlik açığı bulursan lütfen herkese açık bir issue açma. Depo sa
 - **İçerik Güvenlik Politikası (CSP):** sayfa yalnızca kendi dosyalarını yükleyebilir; dışarıya veri gönderemez.
 - **Yazı tipleri siteyle birlikte sunulur:** üçüncü taraf sunuculara istek gitmez (ziyaretçi gizliliği).
 - **XSS'e karşı:** dış veriden gelen her metin HTML'e girmeden kaçışlanır; kullanıcının yazdığı metin yalnızca `textContent` ile gösterilir.
-- **Veri doğrulama:** API'den gelen dosyanın yapısı kontrol edilir, sayı olması gereken değerler sayıya zorlanır; hatalı satırlar karantinaya alınır.
-- **Tedarik zinciri:** Python paketleri sabit sürümde; GitHub Actions adımları commit hash'ine sabitli; her çalıştırmada `pip-audit` ve `npm audit`; Dependabot haftalık güncelleme önerir; CodeQL kodu tarar.
-- **En az yetki:** workflow varsayılan olarak salt okunur; yazma yetkisi yalnızca gereken işte.
+- **Veri doğrulama:** API yanıtı en fazla 10 MB okunur, fazlası reddedilir; gelen dosyanın yapısı kontrol edilir, sayı olması gereken değerler sayıya zorlanır; hatalı satırlar karantinaya alınır.
+- **Tedarik zinciri:** Python paketleri alt bağımlılıklarıyla birlikte sürüm ve hash ile kilitli (`requirements.in` → `requirements.txt`, `pip install --require-hashes`); GitHub Actions adımları commit hash'ine sabitli; her çalıştırmada `pip-audit` ve `npm audit`; Dependabot haftalık güncelleme önerir; CodeQL kodu tarar.
+- **En az yetki:** veriyi işleyen ve üçüncü taraf paketleri çalıştıran iş salt okunurdur, GitHub token'ı diske yazılmaz. Depoya yazma yetkisi yalnızca hiçbir paket kurmayan ve kod çalıştırmayan "veriyi kaydet" işindedir.
 - **Gizli bilgiler:** depoda şifre veya anahtar yok. ESP32 Wi-Fi bilgileri `firmware/kule_esp32/secrets.h` dosyasında durur ve bu dosya `.gitignore` ile depoya girmez.
 
 ## Depo ayarlarında açılması önerilenler

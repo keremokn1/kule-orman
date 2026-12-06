@@ -16,9 +16,9 @@ import { modelProbability, parseConditions, isModelQuestion, answerModelQuestion
 
 // Tarayıcı depolaması kapalıysa (gizli mod, bazı gömülü görünümler) hata vermeden devam et.
 const store = {
-  get(key) { try { return store.get(key); } catch { return null; } },
-  set(key, value) { try { store.set(key, value); } catch { /* yok say */ } },
-  del(key) { try { store.del(key); } catch { /* yok say */ } },
+  get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch { /* yok say */ } },
+  del(key) { try { localStorage.removeItem(key); } catch { /* yok say */ } },
 };
 let dataQs = [];      // Bilge'nin veri soruları (summary.json yüklenince dolar)
 let kuleModel = null; // gerçek veriyle eğitilmiş model katsayıları

@@ -55,7 +55,7 @@ Güncel sonuçlar her gün sitenin "Gerçek veri" bölümünde ve `summary.json`
 ```bash
 # Veri hattı (Python 3.11+)
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt   # tüm paketler hash ile kilitli (requirements.in'den üretilir)
 python -m pytest -q            # testler (sentetik veriyle, internet gerekmez)
 python -m pipeline.run         # veriyi indir ve işle
 python -m pipeline.run --offline   # indirme yapmadan, diskteki ham veriyle

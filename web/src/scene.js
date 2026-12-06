@@ -2,13 +2,13 @@
 // Each stop (section[data-stop]) maps to either a range of video frames or a still image.
 // When new videos arrive, replace a { still } entry with { frames: [from, to] } and add the frames.
 
-const FRAME_COUNT = 161;
+const FRAME_COUNT = 261;
 const TIMELINE = {
   1: { frames: [0, 12] },          // Orman girişi: maketin üstünden bakış
   2: { frames: [12, 36] },         // Neden?: kulenin yanından geçiş
   3: { frames: [36, 80] },         // Gözetleme kulesi: nehir kıyısına iniş
   4: { frames: [80, 160] },        // Sensör sahası: gece çöker, sensörler belirir
-  5: { still: '04' },              // Nehir geçidi
+  5: { frames: [160, 260] },       // Nehir geçidi: nehir boyunca kayalığa (video 3 + video 4'ün ilk yarısı)
   6: { still: '05', then: '06' },  // Mağara girişi, sonra içerideki kart
   7: { still: '01' },              // Alarm anı: simülatör seviyesine göre değişir (bkz. LEVEL_STILL)
   8: { still: '01', then: '08' },  // Testler: o anki durumdan şafağa
@@ -133,7 +133,7 @@ export function initScene(canvas) {
   let next = 0;
   const pump = () => {
     while (next < order.length && frames[order[next]]) next++;
-    if (next >= order.length) { ['04', '05', '06', '01', '07', 'sari', '08'].forEach(stillAt); return; }
+    if (next >= order.length) { ['05', '06', '01', '07', 'sari', '08'].forEach(stillAt); return; }
     const im = frameAt(order[next++]);
     im.addEventListener('load', pump, { once: true });
     im.addEventListener('error', pump, { once: true });

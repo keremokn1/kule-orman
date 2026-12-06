@@ -4,6 +4,8 @@ export const projectConfig = {
   // Boş bırakılan alan alt bilgide gösterilmez.
   className: '',
   students: 'Kerem Okan',
-  // GitHub deposunun adresi; boşsa bağlantı gösterilmez.
+  // Bağlantılar; boş bırakılan gösterilmez.
+  githubUrl: 'https://github.com/keremokn1',
+  linkedinUrl: '',
   repoUrl: 'https://github.com/keremokn1/kule-orman',
 };

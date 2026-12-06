@@ -1,107 +1,113 @@
-# K.U.L.E. · Orman Yangını Erken Uyarı ve Veri Hattı
+# K.U.L.E. · Forest-Fire Early Warning & Data Pipeline
 
-ESP32 tabanlı bir orman yangını erken uyarı maketi ile, aynı mantığı **gerçek veriye** taşıyan uçtan uca bir veri projesi.
+**English** · [Türkçe](README.tr.md)
 
-- **Maket:** DHT22 (sıcaklık, nem), MQ-2 (duman) ve IR alev sensörünü okuyan, 2 saniyelik döngüde yeşil / sarı / kırmızı uyarı veren ESP32 devresi.
-- **Veri hattı:** Manavgat'ın (Antalya) saatlik hava verisini her gün otomatik toplayan, doğrulayan, SQL ile yangın hava indeksi hesaplayan ve bir makine öğrenmesi modelini yeniden eğiten pipeline.
-- **Site:** Kaydırdıkça maketin içinde yolculuk yapılan, verileri ve model sonuçlarını canlı gösteren, soruları yanıtlayan "Bilge" asistanlı tek sayfa.
+An ESP32-based forest-fire early-warning diorama, plus an end-to-end data project that takes the same idea to **real data**.
 
-**Canlı site → [keremokn1.github.io/kule-orman](https://keremokn1.github.io/kule-orman/)** · Okul projesi, Sakarya Üniversitesi, Aralık 2026
+- **Diorama:** an ESP32 circuit that reads a DHT22 (temperature, humidity), an MQ-2 (smoke) and an IR flame sensor every 2 seconds and raises a green / yellow / red alarm.
+- **Data pipeline:** collects hourly weather for Manavgat (Antalya, Türkiye) automatically, validates it, computes a fire-weather index in SQL and retrains a machine-learning model.
+- **Website:** a scroll-driven journey through the diorama that shows live data and model results, with "Bilge", a rule-based assistant that answers questions about them.
+
+**Live site → [keremokn1.github.io/kule-orman](https://keremokn1.github.io/kule-orman/)** · School project, Sakarya University, December 2026
 
 <p align="center">
-  <a href="https://keremokn1.github.io/kule-orman/"><img src="media/demo.gif" alt="Sitede kaydırdıkça maketin içinde ilerleyen yolculuk: orman girişi, sensör sahası, nehir, mağaradaki ESP32, simülatör ve testler" width="560"></a>
+  <a href="https://keremokn1.github.io/kule-orman/"><img src="media/demo.gif" alt="Scrolling through the site moves the camera through the diorama: forest entrance, sensor field, river, the ESP32 in the cave, simulator and tests" width="560"></a>
 </p>
 
-## Mimari
+## Results
+
+As of 6 December 2026. The model is retrained on every run; current numbers are on the site's "Gerçek veri" (real data) section and in `web/public/data/summary.json`.
+
+Test period: 1 Jan 2025 – 6 Dec 2026 (16,911 hours the model never saw). Only **1.8%** of these hours are high-risk.
+
+| Method | Inputs | AUC | Precision | Recall | F1 |
+|---|---|---:|---:|---:|---:|
+| Diorama's fixed rule | temperature ≥ 35 °C or humidity < 25% | – | 0.20 | 0.45 | 0.28 |
+| **Model (logistic regression)** | temperature, humidity, hour, season | **0.95** | **0.23** | **0.58** | **0.33** |
+| With a wind sensor | + wind | 1.00 | 0.92 | 1.00 | 0.96 |
+
+How to read it:
+- With the same sensors, the model beats the diorama's rule by **20% on F1** (0.28 → 0.33) and catches more of the high-risk hours (recall 0.45 → 0.58).
+- Precision looks low because the positive class is rare (1.8%). An AUC of 0.95 means the model ranks risky and safe hours well.
+- The near-perfect "with wind" row is expected: the target label (FFWI ≥ 30) is itself computed from temperature, humidity and wind. Its real message is that **wind is the diorama's biggest missing measurement**. This is not a fire-occurrence predictor (see Limitations).
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    A[Open-Meteo API<br/>saatlik hava verisi] -->|1 · Toplama| B[(data/raw<br/>ay ay ham JSON)]
-    B -->|2 · Doğrulama| C{Kurallar}
-    C -->|temiz| D[(DuckDB<br/>staging)]
-    C -->|bozuk| Q[(quality.quarantine<br/>nedeniyle)]
+    A[Open-Meteo API<br/>hourly weather] -->|1 · Ingest| B[(data/raw<br/>monthly raw JSON)]
+    B -->|2 · Validate| C{Rules}
+    C -->|clean| D[(DuckDB<br/>staging)]
+    C -->|bad| Q[(quality.quarantine<br/>with reason)]
     D -->|4 · SQL| E[(core.hourly_risk<br/>Fosberg FFWI)]
     E --> F[(mart.daily_risk<br/>mart.month_hour)]
-    E -->|5 · Model| M[Lojistik regresyon]
-    F & M -->|6 · Dışa aktarma| S[summary.json]
+    E -->|5 · Model| M[Logistic regression]
+    F & M -->|6 · Export| S[summary.json]
     S --> W[Site + Bilge]
-    G[GitHub Actions<br/>günde 4 kez] -.çalıştırır.-> A
+    G[GitHub Actions<br/>4 times a day] -.runs.-> A
 ```
 
-| Adım | Dosya | Ne yapar |
+| Step | File | What it does |
 |---|---|---|
-| 1 · Toplama | `pipeline/ingest.py` | Open-Meteo'dan veriyi ay ay çeker, **hiç değiştirmeden** `data/raw/` altına yazar. Limit/hata olursa bekleyip tekrar dener. |
-| 2 · Doğrulama | `pipeline/validate.py` | Eksik değer, fiziksel aralık dışı değer ve tekrar eden saatleri bulur. Bozuk satırı silmez, **nedenini yazarak karantinaya alır.** |
-| 3 · Yükleme | `pipeline/load.py` | Temiz ve karantina tablolarını DuckDB veri ambarına yükler. Ambar her çalıştırmada sıfırdan kurulur, yani **idempotent**tir. |
-| 4 · Dönüştürme | `sql/*.sql` | Saatlik seri → Fosberg Yangın Hava İndeksi → günlük özet → ay × saat örüntüleri. İş mantığı SQL'dedir. |
-| 5 · Model | `pipeline/model.py` | DHT22'nin ölçebildiği sıcaklık ve nemle, saat ve mevsimi de kullanarak yüksek riskli saatleri tahmin eden lojistik regresyon. |
-| 6 · Dışa aktarma | `pipeline/export.py` | Sitenin okuduğu küçük özet: `web/public/data/summary.json`. |
+| 1 · Ingest | `pipeline/ingest.py` | Pulls data from Open-Meteo month by month and writes it **unchanged** to `data/raw/`. Retries with back-off on rate limits, server errors and dropped connections; caps response size; resumes where it left off. |
+| 2 · Validate | `pipeline/validate.py` | Finds missing values, physically impossible values and duplicate timestamps. Bad rows are never silently dropped: they are **quarantined with a reason**. |
+| 3 · Load | `pipeline/load.py` | Loads clean and quarantine tables into a DuckDB warehouse that is rebuilt from raw data on every run, so the pipeline is **idempotent**. |
+| 4 · Transform | `sql/*.sql` | Hourly series → Fosberg Fire Weather Index → daily summary → month × hour patterns. Business logic lives in SQL. |
+| 5 · Model | `pipeline/model.py` | Logistic regression that predicts high-risk hours from what the DHT22 can measure (temperature, humidity) plus hour and season. Time-based split, compared against a baseline. |
+| 6 · Export | `pipeline/export.py` | A small summary the site reads: `web/public/data/summary.json`. |
 
-## Risk nasıl hesaplanıyor?
+## Engineering decisions
 
-**Fosberg Yangın Hava İndeksi (FFWI)**, ABD Orman Servisi'nin kullandığı, saatlik sıcaklık, bağıl nem ve rüzgârdan hesaplanan 0–100 arası bir indekstir (Fosberg, 1978). Önce ölü yanıcı maddenin denge nem içeriği bulunur, sonra bu nemin yanmayı ne kadar sönümlediği rüzgârla birleştirilir. Formül hem SQL'de (`sql/02_core_hourly_risk.sql`) hem bağımsız olarak Python'da (`pipeline/risk.py`) yazılıdır. Testler ikisinin aynı sonucu verdiğini doğrular.
+- **Raw data is immutable**, everything downstream can be rebuilt from it.
+- **Quarantine instead of drop:** data quality is measured and visible (rows checked, rows quarantined, reasons).
+- **Idempotent runs:** re-running produces the same warehouse; partial downloads resume on the next run.
+- **Time-based evaluation** (train 2019–2024, test 2025→) instead of a random split, so the model is tested on the future, and **always against a baseline**.
+- **One formula, two implementations:** FFWI is written in SQL and independently in Python; tests check they agree.
+- **Least privilege CI:** the job that runs third-party packages is read-only and gets no token; only a small job that installs nothing can write to the repo, and it validates every incoming file first. Dependencies are pinned with hashes. See `SECURITY.md`.
 
-Risk bantları (Düşük < 15 ≤ Orta < 30 ≤ Yüksek < 50 ≤ Çok yüksek) bu projede okunabilirlik için seçilmiştir, resmî bir sınıflama değildir.
+## How risk is computed
 
-## Model: maketin sensörleri riski tahmin edebilir mi?
+The **Fosberg Fire Weather Index (FFWI)**, used by the US Forest Service, is a 0–100 index computed from hourly temperature, relative humidity and wind (Fosberg, 1978). It first finds the equilibrium moisture content of dead fuel, then combines how much that moisture dampens burning with wind speed. Risk bands (Low < 15 ≤ Moderate < 30 ≤ High < 50 ≤ Very high) were chosen for readability in this project and are not an official classification.
 
-Maketteki DHT22 yalnızca sıcaklık ve nem ölçer, rüzgâr ölçmez. Model şu soruyu cevaplar: *Bu iki değer, günün saati ve mevsimle birlikte, gerçek yangın hava riskini ne kadar tahmin edebilir?*
-
-- **Hedef:** o saatin FFWI değeri ≥ 30 mu?
-- **Değerlendirme:** zamana göre bölünür. 2019–2024 ile eğitilir, 2025'ten bugüne hiç görmediği verilerle test edilir.
-- **Karşılaştırma:** maketteki sabit eşik kuralı (≥ 35 °C veya nem < %25) ve rüzgâr sensörü eklenmiş bir model.
-- Katsayılar JSON'a yazılır ve sitede tarayıcı içinde çalıştırılır. Simülatörde kaydırıcıları oynatınca model olasılığı canlı hesaplanır.
-
-Güncel sonuçlar her gün sitenin "Gerçek veri" bölümünde ve `summary.json` içinde.
-
-## Çalıştırma
+## Running it
 
 ```bash
-# Veri hattı (Python 3.11+)
+# Data pipeline (Python 3.13)
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt   # tüm paketler hash ile kilitli (requirements.in'den üretilir)
-python -m pytest -q            # testler (sentetik veriyle, internet gerekmez)
-python -m pipeline.run         # veriyi indir ve işle
-python -m pipeline.run --offline   # indirme yapmadan, diskteki ham veriyle
+pip install -r requirements.txt   # every package pinned with hashes (generated from requirements.in)
+python -m pytest -q               # 18 tests, synthetic data, no internet needed
+python -m pipeline.run            # download and process
+python -m pipeline.run --offline  # process the raw data already on disk
 
-# Site (Node 20+)
+# Website (Node 20+)
 cd web
 npm ci
-npm run dev                    # http://localhost:5173
+npm run dev                       # http://localhost:5173
 ```
 
-## GitHub'da otomatik çalıştırma
+## Automation
 
-`.github/workflows/pipeline.yml` günde dört kez (ve her push'ta) testleri çalıştırır, veri hattını işletir, yeni veriyi depoya kaydeder ve siteyi GitHub Pages'e yayınlar.
+`.github/workflows/pipeline.yml` runs four times a day (and on every push): tests, the pipeline, saving new data to the repo, and deploying the site to GitHub Pages. CodeQL scans the code and Dependabot proposes updates weekly.
 
-İlk kurulumda bir kez: **Settings → Pages → Source: GitHub Actions** seçin. Sonra **Actions → Veri hattı ve site → Run workflow** ile ilk çalıştırmayı başlatın. İlk çalıştırma 2019'dan bugüne tüm geçmişi indirir (birkaç dakika sürer).
-
-## Klasörler
+## Folders
 
 ```
-pipeline/        veri hattının Python adımları (1-6)
-sql/             dönüşümler: çekirdek tablolar ve analiz tabloları
-tests/           pytest testleri + sentetik test verisi üretici
-data/raw/        ham veri (ay ay JSON, depoda saklanır)
-web/             site (Vite): maket yolculuğu, simülatör, veri bölümü, Bilge
-firmware/        ESP32 referans kodu
+pipeline/        Python steps of the pipeline (1–6)
+sql/             transformations: core and analysis tables
+tests/           pytest tests + synthetic test-data generator
+data/raw/        raw data (monthly JSON, kept in the repo)
+web/             website (Vite): diorama journey, simulator, data section, Bilge
+firmware/        ESP32 reference code
+media/           demo GIF
 ```
 
-## Sınırlamalar
+## Limitations
 
-- Veri bir hava istasyonundan değil, Open-Meteo'nun yeniden analiz (ERA5 tabanlı) ve tahmin modellerinden gelir. Bölgeyi ~10 km çözünürlükte temsil eder.
-- FFWI yağışı ve uzun dönem kuraklığı hesaba katmaz. Yağmurdan hemen sonraki saatlerde riski olduğundan yüksek gösterebilir.
-- Model gerçek yangın kayıtlarıyla değil, FFWI'dan türetilen "yüksek risk saati" etiketiyle eğitilir. Gerçek yangın kayıtları (ör. NASA FIRMS) bir sonraki adım olabilir.
-- Sitedeki simülatör donanıma bağlı değildir. Maketin davranışını gösterir.
+- The data comes from Open-Meteo's reanalysis (ERA5-based) and forecast models, not from a weather station; it represents the area at roughly 10 km resolution.
+- FFWI ignores precipitation and long-term drought, so it can overstate risk right after rain.
+- The model is trained on a label derived from FFWI ("high fire-weather hour"), not on real fire records. Adding real fire detections (e.g. NASA FIRMS) is a natural next step.
+- The simulator on the site is not connected to the hardware; it shows how the diorama behaves.
 
----
-
-## English summary
-
-**K.U.L.E.** is a school project that pairs an ESP32-based forest-fire early-warning diorama with an end-to-end data pipeline. A daily GitHub Actions job ingests hourly weather for Manavgat, Türkiye from Open-Meteo, validates every row (bad rows are quarantined with a reason, never silently dropped), loads an idempotently rebuilt DuckDB warehouse, computes the Fosberg Fire Weather Index in SQL, and retrains an explainable logistic-regression model that asks: *can the diorama's temperature and humidity sensor alone predict high fire-weather hours?* The model is evaluated on a time-based hold-out and compared against the diorama's fixed-threshold rule and a model with a wind sensor. Results are exported to a small JSON file that powers the scroll-driven website and its rule-based assistant, "Bilge".
-
-Stack: Python, pandas, DuckDB, SQL, scikit-learn, pytest, GitHub Actions, GitHub Pages, Vite, vanilla JS, ESP32 (Arduino).
-
-## Lisans
+## License
 
 MIT

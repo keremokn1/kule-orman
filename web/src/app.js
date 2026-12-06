@@ -26,21 +26,21 @@ let kuleSummary = null; // veri hattının ürettiği özet (Bilge'nin modele so
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Alt bilgi: boş alanları ayırıcısıyla birlikte gizle, depo adresi varsa bağlantı ekle.
+// Alt bilgi: boş alanları ayırıcısıyla birlikte gizle, bağlantıları ekle.
+// (Aynı içerik index.html'de de yazılı; JavaScript çalıştırmayan okuyucular da görsün diye.)
 {
-  const footerLine = $('#schoolName').parentElement;
+  const footerLine = $('#footerLine');
   const parts = [projectConfig.schoolName, projectConfig.className, projectConfig.students].filter((v) => v && v.trim());
+  const links = [['GitHub', projectConfig.githubUrl], ['LinkedIn', projectConfig.linkedinUrl], ['Kaynak kod', projectConfig.repoUrl]]
+    .filter(([, url]) => /^https:\/\//.test(url || ''));
   footerLine.replaceChildren();
-  parts.forEach((text, i) => {
-    if (i) { const sep = document.createElement('i'); sep.textContent = '·'; footerLine.append(sep); }
-    footerLine.append(document.createTextNode(text));
-  });
-  if (/^https:\/\//.test(projectConfig.repoUrl || '')) {
-    const sep = document.createElement('i'); sep.textContent = '·';
+  const sep = () => { const i = document.createElement('i'); i.textContent = '·'; return i; };
+  parts.forEach((text, i) => { if (i) footerLine.append(sep()); footerLine.append(document.createTextNode(text)); });
+  links.forEach(([label, url]) => {
     const a = document.createElement('a');
-    a.href = projectConfig.repoUrl; a.rel = 'noopener noreferrer'; a.textContent = 'Kaynak kod ↗';
-    footerLine.append(sep, a);
-  }
+    a.href = url; a.rel = 'noopener noreferrer'; a.textContent = `${label} ↗`;
+    footerLine.append(sep(), a);
+  });
 }
 function setOwlEyes(level) {
   const colors = { g: 'var(--green)', y: 'var(--yellow)', r: 'var(--red)' };

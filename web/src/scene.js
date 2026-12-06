@@ -93,8 +93,10 @@ export function initScene(canvas) {
   }
 
   // Gösterilen karenin çevresini önceden aç, uzaktakileri bellekten at.
+  const small = innerWidth < 760;  // telefonda bellek az: daha dar pencere
   function keepWindow(center, direction) {
-    const ahead = direction >= 0 ? 10 : 4, behind = direction >= 0 ? 4 : 10;
+    const far = small ? 7 : 10, near = small ? 3 : 4;
+    const ahead = direction >= 0 ? far : near, behind = direction >= 0 ? near : far;
     for (let k = 0; k <= Math.max(ahead, behind); k++) {
       if (k <= ahead) decodeFrame(center + k);
       if (k && k <= behind) decodeFrame(center - k);
@@ -105,11 +107,19 @@ export function initScene(canvas) {
     }
   }
 
+  // Telefonlarda adres çubuğu kaydırırken açılıp kapanır ve pencere yüksekliği değişir.
+  // Tuval CSS'te sabit (büyük) ekran yüksekliğinde durur; yalnızca gerçekten değiştiğinde
+  // (döndürme, pencere boyutu) yeniden kurulur. Aksi hâlde her seferinde açılmış kareler
+  // atılıp yeniden açılıyor ve görüntü takılıyordu.
+  let cssW = 0, cssH = 0;
   function size() {
+    const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+    if (w === cssW && Math.abs(h - cssH) < 2) { measure(); request(); return; }
+    cssW = w; cssH = h;
     const dpr = Math.min(devicePixelRatio || 1, 2);
-    const scale = Math.min(1, MAX_BACKING / (innerWidth * dpr));
-    canvas.width = Math.round(innerWidth * dpr * scale);
-    canvas.height = Math.round(innerHeight * dpr * scale);
+    const scale = Math.min(1, MAX_BACKING / (w * dpr));
+    canvas.width = Math.round(w * dpr * scale);
+    canvas.height = Math.round(h * dpr * scale);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'medium';
     const s = Math.max(canvas.width / SRC_W, canvas.height / SRC_H);

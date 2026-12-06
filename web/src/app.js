@@ -305,16 +305,38 @@ function stopForestAmbience() {
   ambientNodes.forEach(node => { try { if (node.stop) node.stop(); node.disconnect(); } catch {} });
   ambientNodes = [];
 }
+// iPhone'da yan taraftaki sessiz anahtarı açıksa Web Audio susar. Safari 16.4+ için oturumu
+// "playback" yapmak bunu aşar; daha eski iOS'ta sessiz bir <audio> çalmak aynı işi görür.
+let unlockAudio = null;
+function unlockIOSAudio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* yok say */ }
+  if (unlockAudio) return;
+  try {
+    const rate = 8000, n = rate / 10, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const w = (o, str) => [...str].forEach((c, k) => v.setUint8(o + k, c.charCodeAt(0)));
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    unlockAudio = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+    unlockAudio.loop = true; unlockAudio.setAttribute('playsinline', '');
+    unlockAudio.play().catch(() => {});
+  } catch { /* yok say */ }
+}
+// Telefon kilitlenip açılınca ya da sekme değişince iOS sesi "interrupted" yapar: geri gelince sürdür.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && soundOn && audioContext && audioContext.state !== 'running') audioContext.resume().catch(() => {});
+});
 soundToggle.addEventListener('click', async () => {
   try {
     if (!soundOn) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) throw new Error('Bu tarayıcı Web Audio desteği sunmuyor.');
+      unlockIOSAudio();
       audioContext ||= new AudioCtx();
-      if (audioContext.state === 'suspended') await audioContext.resume();
+      if (audioContext.state !== 'running') await audioContext.resume();
       soundOn = true;
       startForestAmbience();
-    } else { soundOn = false; stopForestAmbience(); }
+    } else { soundOn = false; stopForestAmbience(); unlockAudio?.pause(); unlockAudio = null; }
     soundToggle.setAttribute('aria-pressed', String(soundOn));
     $('.sound-label', soundToggle).textContent = soundOn ? 'SES AÇIK' : 'SES KAPALI';
     soundToggle.setAttribute('aria-label', soundOn ? 'Ortam sesini kapat' : 'Ortam sesini aç');
@@ -382,12 +404,17 @@ let scrollVelocity = 0;
 const tag = document.createElement('div');
 tag.className = 'animal-tag';
 document.body.append(tag);
+let faunaW = 0, faunaH = 0;
 function sizeFaunaCanvas() {
-  const dpr = Math.min(devicePixelRatio || 1, 1.5);
-  faunaCanvas.width = Math.round(innerWidth * dpr);
-  faunaCanvas.height = Math.round(innerHeight * dpr);
-  faunaCanvas.style.width = `${innerWidth}px`;
-  faunaCanvas.style.height = `${innerHeight}px`;
+  // Telefonda adres çubuğu yüzünden yükseklik sürekli değişir: yalnızca genişlik ya da
+  // büyük bir yükseklik farkı olursa tuvali yeniden kur.
+  if (faunaW === innerWidth && Math.abs(faunaH - innerHeight) < 160) return;
+  faunaW = innerWidth; faunaH = Math.max(innerHeight, faunaH && faunaW === innerWidth ? faunaH : 0);
+  const dpr = Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1.25 : 1.5);
+  faunaCanvas.width = Math.round(faunaW * dpr);
+  faunaCanvas.height = Math.round(faunaH * dpr);
+  faunaCanvas.style.width = `${faunaW}px`;
+  faunaCanvas.style.height = `${faunaH}px`;
   faunaCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 sizeFaunaCanvas();
@@ -548,12 +575,15 @@ function drawCreature(animal, time) {
   else drawGroundAnimal(animal, time);
   ctx.restore();
 }
+let faunaDirty = true;
 function faunaLoop(now) {
   if (document.hidden) return;
   if (now - lastFrame > 16) {
     const dt = Math.min(.06, (now - lastFrame) / 1000 || .016);
     lastFrame = now;
-    faunaCtx.clearRect(0, 0, innerWidth, innerHeight);
+    // Ekranda hayvan yoksa ve tuval zaten boşsa her karede silmeye gerek yok.
+    if (fauna.length || faunaDirty) faunaCtx.clearRect(0, 0, faunaW || innerWidth, faunaH || innerHeight);
+    faunaDirty = fauna.length > 0;
     if (now - lastSpawn > 4200 && now - lastScrollAt > 650) {
       spawnAnimal(now);
       lastSpawn = now;

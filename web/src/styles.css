@@ -71,3 +71,28 @@ body{background:transparent}
 .stop--cave,.stop--dawn{background:transparent}
 .site-footer p a{color:var(--peach);text-decoration:none;border-bottom:1px solid #f2b48c66}.site-footer p a:hover{border-bottom-color:var(--peach)}
 .fs-button{margin-left:10px}@media(max-width:620px){.fs-button .sound-label{display:none}}
+
+/* Telefon: arka plan katmanı adres çubuğuyla boyut değiştirmesin (lvh = en büyük ekran yüksekliği) */
+#yolculuk{bottom:auto;height:100vh;height:100lvh}
+
+@media(max-width:620px){
+  /* Üst çubuk: yalnızca logo ve ses düğmesi; mod ve ses seviyesi telefonda gizli (telefonun kendi ses tuşları) */
+  .sound-mode,.sound-mode-label,.volume-control{display:none!important}
+  .audio-controls{gap:0}
+  .sound-button{padding:8px 12px;min-height:36px}
+  .sound-label{font-size:8px}
+  /* Keşif haritası metni kapatmasın: küçük bir hap */
+  .forest-map{width:auto;padding:5px 9px;bottom:14px;left:10px;border-radius:99px;display:flex;gap:10px;align-items:center}
+  .forest-map svg,.forest-map .journal-species{display:none}
+  .forest-map__title{gap:6px;font-size:8px}
+  .forest-map .journal-count{margin:0;padding:0;border:0;font-size:8px;gap:6px}
+  /* Bulanıklaştırma (backdrop-filter) telefonda çok pahalı: yerine daha koyu düz zemin */
+  .topbar,.forest-map,.chat-panel,.system-node,.simulator,.toast,.owl-launcher,.animal-tag{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .topbar{background:#0b1713e6}
+  .forest-map{background:#0b1713e0}
+  .system-node{background:#0b1713d9}
+  .chat-panel{background:#102019}
+  /* Alt bilgi haritanın altında kalmasın */
+  .site-footer{padding-bottom:42px}
+  .world__haze{display:none}
+}

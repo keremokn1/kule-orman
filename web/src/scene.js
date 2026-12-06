@@ -2,14 +2,14 @@
 // Each stop (section[data-stop]) maps to either a range of video frames or a still image.
 // When new videos arrive, replace a { still } entry with { frames: [from, to] } and add the frames.
 
-const FRAME_COUNT = 261;
+const FRAME_COUNT = 311;
 const TIMELINE = {
   1: { frames: [0, 12] },          // Orman girişi: maketin üstünden bakış
   2: { frames: [12, 36] },         // Neden?: kulenin yanından geçiş
   3: { frames: [36, 80] },         // Gözetleme kulesi: nehir kıyısına iniş
   4: { frames: [80, 160] },        // Sensör sahası: gece çöker, sensörler belirir
   5: { frames: [160, 260] },       // Nehir geçidi: nehir boyunca kayalığa (video 3 + video 4'ün ilk yarısı)
-  6: { still: '05', then: '06' },  // Mağara girişi, sonra içerideki kart
+  6: { frames: [261, 310], then: '06', fadeIn: true }, // Mağara girişi aydınlanır, sonra içerideki kart
   7: { still: '01' },              // Alarm anı: simülatör seviyesine göre değişir (bkz. LEVEL_STILL)
   8: { still: '01', then: '08' },  // Testler: o anki durumdan şafağa
   9: { still: '08' },              // Şafak
@@ -92,8 +92,13 @@ export function initScene(canvas) {
     if (!item) return;
     if (item.frames) {
       const [a, b] = item.frames;
-      if (alpha < 1) { cover(nearestFrame(Math.round(a + (b - a) * t)), alpha); return; }
-      drawFrames(a + (b - a) * t);
+      // 'then' varsa: kareler durağın ilk %70'inde oynar, sonra sabit görsele yumuşak geçer
+      const ft = item.then ? Math.min(1, t / 0.7) : t;
+      const f = a + (b - a) * ft;
+      if (alpha < 1) cover(nearestFrame(Math.round(f)), alpha);
+      else drawFrames(f);
+      const mix = item.then ? Math.min(1, Math.max(0, (t - 0.6) / 0.3)) : 0;
+      if (mix > 0) cover(stillAt(item.then), alpha * mix, 1 + 0.07 * (t - 0.6));
       return;
     }
     const zoom = 1 + 0.07 * t;
@@ -109,8 +114,8 @@ export function initScene(canvas) {
     const n = Math.floor(p), t = p - n;
     ctx.fillStyle = '#07110d';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    // Still stops fade in from the end of the previous stop during their first 18%.
-    if (TIMELINE[n]?.still && n > 1 && t < 0.18) {
+    // Still stops (and frame stops marked fadeIn) fade in from the end of the previous stop during their first 18%.
+    if ((TIMELINE[n]?.still || TIMELINE[n]?.fadeIn) && n > 1 && t < 0.18) {
       drawStop(n - 1, 0.999);
       drawStop(n, t, t / 0.18);
     } else {
@@ -133,7 +138,7 @@ export function initScene(canvas) {
   let next = 0;
   const pump = () => {
     while (next < order.length && frames[order[next]]) next++;
-    if (next >= order.length) { ['05', '06', '01', '07', 'sari', '08'].forEach(stillAt); return; }
+    if (next >= order.length) { ['06', '01', '07', 'sari', '08'].forEach(stillAt); return; }
     const im = frameAt(order[next++]);
     im.addEventListener('load', pump, { once: true });
     im.addEventListener('error', pump, { once: true });

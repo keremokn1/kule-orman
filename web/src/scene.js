@@ -24,77 +24,174 @@ export function initScene(canvas) {
   const hd = innerWidth * Math.min(devicePixelRatio || 1, 2) > 1500;
   const frameDir = hd ? './frames-hd/' : './frames/';
   const stillDir = hd ? './scene-hd/' : './scene/';
-  const frames = new Array(FRAME_COUNT);
-  const stills = {};
+  const SRC_W = hd ? 1920 : 1280, SRC_H = hd ? 1080 : 720;  // tüm kareler 16:9 ve aynı boyutta
+  const MAX_BACKING = 1920;  // arka plan tuvali en fazla bu genişlikte çizilir (Retina'da 4 kat piksel yerine)
+
+  // Akıcılık için üç katman:
+  // 1) Kareler sıkıştırılmış hâlde (Blob) belleğe indirilir: ucuz, ~20 MB.
+  // 2) Yalnızca o anki karenin çevresindeki birkaç kare, tuval boyutunda ve ana iş parçacığını
+  //    kilitlemeden (createImageBitmap) açılır; uzaktakiler bellekten atılır.
+  // 3) Çizim sırasında hiçbir zaman kare açılmaz: hazır değilse en yakın açılmış kare gösterilir.
+  const blobs = new Array(FRAME_COUNT);
+  const bitmaps = new Map();      // kare no → ImageBitmap
+  const decoding = new Set();     // açılmakta olan kareler
+  const stillBlobs = {}, stillBitmaps = {};
+  let target = { w: 1, h: 1 };    // açılan karelerin boyutu (tuvali tam kaplayacak şekilde)
+  let generation = 0;             // boyut değişince eski açılmış kareler geçersiz
   let queued = false;
+  let shown = null, goal = 1, lastTime = 0;  // ekranda gösterilen ve hedeflenen konum
+  let lastFrame = null;           // ekranda son çizilen kare
 
-  const load = (src, onload) => {
-    const im = new Image();
-    im.decoding = 'async';
-    im.onload = () => { im.ready = true; onload?.(); request(); };
-    im.src = src;
-    return im;
-  };
-  const frameAt = i => frames[i] || (frames[i] = load(`${frameDir}f${String(i).padStart(3, '0')}.webp`));
-  const stillAt = key => stills[key] || (stills[key] = load(`${stillDir}${key}.webp`));
+  const canResize = (() => {
+    try { return typeof createImageBitmap === 'function'; } catch { return false; }
+  })();
 
-  function size() {
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.round(innerWidth * dpr);
-    canvas.height = Math.round(innerHeight * dpr);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    draw();
-  }
-
-  // Position along the journey: 1.0 = start of stop 1, 9.999 = end of stop 9.
-  function position() {
-    const c = innerHeight * 0.5;
-    for (const s of sections) {
-      const r = s.getBoundingClientRect();
-      if (r.top <= c && r.bottom > c) return Number(s.dataset.stop) + Math.min(0.999, (c - r.top) / r.height);
+  async function toBitmap(blob) {
+    if (!canResize) {  // çok eski tarayıcı: <img> + decode()
+      const im = new Image();
+      im.src = URL.createObjectURL(blob);
+      await im.decode();
+      return im;
     }
-    const first = sections[0]?.getBoundingClientRect();
-    return first && first.top > c ? 1 : 9.999;
+    try {
+      return await createImageBitmap(blob, { resizeWidth: target.w, resizeHeight: target.h, resizeQuality: 'medium' });
+    } catch {
+      return createImageBitmap(blob);  // boyutlandırma seçeneğini desteklemeyen tarayıcı
+    }
+  }
+  const dims = b => ({ w: b.width || b.naturalWidth, h: b.height || b.naturalHeight });
+  const release = b => { try { b.close?.(); } catch { /* yok say */ } };
+
+  function decodeFrame(i) {
+    if (i < 0 || i >= FRAME_COUNT || bitmaps.has(i) || decoding.has(i) || !blobs[i] || decoding.size >= 3) return;
+    const gen = generation;
+    decoding.add(i);
+    toBitmap(blobs[i]).then(b => {
+      decoding.delete(i);
+      if (gen !== generation) { release(b); return; }
+      bitmaps.set(i, b);
+      request();
+    }, () => decoding.delete(i));
   }
 
-  function cover(im, alpha, zoom = 1) {
-    if (!im?.ready) return false;
-    const W = canvas.width, H = canvas.height;
-    const s = Math.max(W / im.naturalWidth, H / im.naturalHeight) * zoom;
-    const w = im.naturalWidth * s, h = im.naturalHeight * s;
-    ctx.globalAlpha = alpha;
-    ctx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
-    ctx.globalAlpha = 1;
-    return true;
-  }
-
-  function nearestFrame(i) {
-    for (let k = 0; k < FRAME_COUNT; k++) {
-      if (frames[i - k]?.ready) return frames[i - k];
-      if (frames[i + k]?.ready) return frames[i + k];
+  function stillAt(key) {
+    if (stillBitmaps[key]) return stillBitmaps[key];
+    if (!stillBlobs[key]) {
+      stillBlobs[key] = 'loading';
+      fetch(`${stillDir}${key}.webp`).then(r => r.blob()).then(b => { stillBlobs[key] = b; stillAt(key); }, () => { delete stillBlobs[key]; });
+    } else if (stillBlobs[key] instanceof Blob && !stillBlobs[key].decoding) {
+      const gen = generation;
+      stillBlobs[key].decoding = true;
+      toBitmap(stillBlobs[key]).then(b => {
+        stillBlobs[key].decoding = false;
+        if (gen !== generation) { release(b); return; }
+        stillBitmaps[key] = b;
+        request();
+      });
     }
     return null;
   }
 
+  // Gösterilen karenin çevresini önceden aç, uzaktakileri bellekten at.
+  function keepWindow(center, direction) {
+    const ahead = direction >= 0 ? 10 : 4, behind = direction >= 0 ? 4 : 10;
+    for (let k = 0; k <= Math.max(ahead, behind); k++) {
+      if (k <= ahead) decodeFrame(center + k);
+      if (k && k <= behind) decodeFrame(center - k);
+    }
+    for (const [i, b] of bitmaps) {
+      // ekranda son çizilen kare yedek olarak kalır (yeni kare açılana kadar o gösterilir)
+      if ((i < center - behind - 4 || i > center + ahead + 4) && b !== lastFrame) { release(b); bitmaps.delete(i); }
+    }
+  }
+
+  function size() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const scale = Math.min(1, MAX_BACKING / (innerWidth * dpr));
+    canvas.width = Math.round(innerWidth * dpr * scale);
+    canvas.height = Math.round(innerHeight * dpr * scale);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'medium';
+    const s = Math.max(canvas.width / SRC_W, canvas.height / SRC_H);
+    const next = { w: Math.round(SRC_W * s), h: Math.round(SRC_H * s) };
+    if (next.w !== target.w || next.h !== target.h) {
+      target = next;
+      generation++;
+      for (const b of bitmaps.values()) release(b);
+      bitmaps.clear();
+      lastFrame = null;
+      for (const k of Object.keys(stillBitmaps)) { release(stillBitmaps[k]); delete stillBitmaps[k]; }
+    }
+    measure();
+    draw();
+  }
+
+  // Bölümlerin sayfadaki yeri bir kez ölçülür; kaydırırken yalnızca scrollY kullanılır (yerleşim hesabı yok).
+  let tops = [];
+  function measure() {
+    tops = sections.map(s => {
+      const r = s.getBoundingClientRect();
+      return { n: Number(s.dataset.stop), top: r.top + scrollY, h: r.height };
+    });
+  }
+
+  // Position along the journey: 1.0 = start of stop 1, 9.999 = end of stop 9.
+  function position() {
+    const c = scrollY + innerHeight * 0.5;
+    for (const s of tops) {
+      if (s.top <= c && s.top + s.h > c) return s.n + Math.min(0.999, (c - s.top) / s.h);
+    }
+    return tops[0] && tops[0].top > c ? 1 : 9.999;
+  }
+
+  function cover(im, alpha, zoom = 1) {
+    if (!im) return false;
+    const W = canvas.width, H = canvas.height;
+    const d = dims(im);
+    const s = Math.max(W / d.w, H / d.h) * zoom;
+    const w = d.w * s, h = d.h * s;
+    ctx.globalAlpha = alpha;
+    try {
+      ctx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
+    } catch {
+      return false;  // bellekten atılmış kare: bu sefer atla
+    } finally {
+      ctx.globalAlpha = 1;
+    }
+    return true;
+  }
+
+  function nearestFrame(i) {
+    if (bitmaps.has(i)) return bitmaps.get(i);
+    let best = null, bestD = Infinity;
+    for (const [k, b] of bitmaps) { const d = Math.abs(k - i); if (d < bestD) { bestD = d; best = b; } }
+    return best || lastFrame;
+  }
+
   function drawFrames(f) {
     const i = Math.floor(f), t = f - i;
-    const a = frames[i]?.ready ? frames[i] : nearestFrame(i);
+    const a = nearestFrame(i);
     if (!cover(a, 1)) return false;
-    const b = frames[Math.min(i + 1, FRAME_COUNT - 1)];
-    if (t > 0.02 && b?.ready) cover(b, t);
+    lastFrame = a;
+    const b = bitmaps.get(Math.min(i + 1, FRAME_COUNT - 1));
+    if (t > 0.02 && b && bitmaps.has(i)) cover(b, t);
     return true;
   }
 
   // What one stop shows at local progress t (0..1).
+  function frameOf(n, t) {
+    const item = TIMELINE[n];
+    if (!item?.frames) return null;
+    const [a, b] = item.frames;
+    const ft = item.then ? Math.min(1, t / 0.7) : t;
+    return a + (b - a) * ft;
+  }
   function drawStop(n, t, alpha = 1) {
     const item = TIMELINE[n];
     if (!item) return;
     if (item.frames) {
-      const [a, b] = item.frames;
       // 'then' varsa: kareler durağın ilk %70'inde oynar, sonra sabit görsele yumuşak geçer
-      const ft = item.then ? Math.min(1, t / 0.7) : t;
-      const f = a + (b - a) * ft;
+      const f = frameOf(n, t);
       if (alpha < 1) cover(nearestFrame(Math.round(f)), alpha);
       else drawFrames(f);
       const mix = item.then ? Math.min(1, Math.max(0, (t - 0.6) / 0.3)) : 0;
@@ -110,8 +207,11 @@ export function initScene(canvas) {
   }
 
   function draw() {
-    const p = position();
+    const p = shown ?? position();
     const n = Math.floor(p), t = p - n;
+    const f = frameOf(n, t);
+    if (f !== null) keepWindow(Math.round(f), goal - p);
+    else if (TIMELINE[n + 1]?.frames) keepWindow(TIMELINE[n + 1].frames[0], 1);  // sonraki durağın karelerini hazırla
     ctx.fillStyle = '#07110d';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     // Still stops (and frame stops marked fadeIn) fade in from the end of the previous stop during their first 18%.
@@ -123,25 +223,41 @@ export function initScene(canvas) {
     }
   }
 
+  // Yumuşatma: ekrandaki konum, kaydırma konumuna kısa bir gecikmeyle süzülerek yaklaşır.
+  // Fare tekerleğinin kademeli adımları bile akıcı bir kamera hareketine dönüşür.
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function tick(now) {
+    queued = false;
+    goal = position();
+    const dt = lastTime ? Math.min(64, now - lastTime) : 16;
+    lastTime = now;
+    if (shown === null || reduceMotion) shown = goal;
+    else shown += (goal - shown) * (1 - Math.exp(-dt / 90));
+    if (Math.abs(goal - shown) < 0.0004) shown = goal;
+    draw();
+    if (shown !== goal) request();
+    else lastTime = 0;
+  }
   function request() {
     if (queued) return;
     queued = true;
-    requestAnimationFrame(() => { queued = false; draw(); });
+    requestAnimationFrame(tick);
   }
 
-  // Load the first frame at once, then the rest coarse-to-fine so scrubbing is never empty.
-  frameAt(0);
+  // Kareleri sıkıştırılmış hâlde indir: önce seyrek (her 16. kare), sonra aradakiler.
   const order = [];
+  const seen = new Set();
   for (let step = 16; step >= 1; step = Math.floor(step / 2)) {
-    for (let i = 0; i < FRAME_COUNT; i += step) if (!order.includes(i)) order.push(i);
+    for (let i = 0; i < FRAME_COUNT; i += step) if (!seen.has(i)) { seen.add(i); order.push(i); }
   }
   let next = 0;
   const pump = () => {
-    while (next < order.length && frames[order[next]]) next++;
     if (next >= order.length) { ['06', '01', '07', 'sari', '08'].forEach(stillAt); return; }
-    const im = frameAt(order[next++]);
-    im.addEventListener('load', pump, { once: true });
-    im.addEventListener('error', pump, { once: true });
+    const i = order[next++];
+    fetch(`${frameDir}f${String(i).padStart(3, '0')}.webp`)
+      .then(r => (r.ok ? r.blob() : null))
+      .then(b => { if (b) { blobs[i] = b; request(); } }, () => {})
+      .finally(pump);
   };
   for (let k = 0; k < 4; k++) pump();
 
@@ -153,5 +269,8 @@ export function initScene(canvas) {
   });
   addEventListener('scroll', request, { passive: true });
   addEventListener('resize', size, { passive: true });
+  // Yazı tipleri ya da görseller yüklenince sayfa uzunluğu değişebilir: bölüm konumlarını yeniden ölç.
+  if ('ResizeObserver' in window) new ResizeObserver(() => { measure(); request(); }).observe(document.body);
+  addEventListener('load', () => { measure(); request(); });
   size();
 }

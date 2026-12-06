@@ -71,16 +71,19 @@ function updateJourney() {
   progress.style.width = `${Math.min(100, Math.max(0, p * 100))}%`;
   const center = innerHeight * .48;
   let nearest = 1;
-  sections.forEach(section => {
-    const rect = section.getBoundingClientRect();
+  // Önce tüm ölçümleri oku, sonra yaz: okuma-yazma sırayla karışınca tarayıcı her seferinde
+  // sayfa yerleşimini yeniden hesaplamak zorunda kalır (kaydırmada takılmanın bir nedeni).
+  const rects = sections.map(section => section.getBoundingClientRect());
+  sections.forEach((section, i) => {
+    const rect = rects[i];
     if (rect.top <= center && rect.bottom > center) nearest = Number(section.dataset.stop);
-    const d = Math.max(-1, Math.min(1, (rect.top - center) / innerHeight));
-    section.style.setProperty('--entry', `${d}`);
+    const d = Math.max(-1, Math.min(1, (rect.top - center) / innerHeight)).toFixed(3);
+    if (section.style.getPropertyValue('--entry') !== d) section.style.setProperty('--entry', d);
   });
   if (nearest !== activeSection) setActiveStop(nearest);
   const trail = $('#trailGlow');
   if (trail) {
-    const length = trail.getTotalLength();
+    const length = trail.__len || (trail.__len = trail.getTotalLength());  // yol uzunluğu değişmez: bir kez ölç
     trail.style.strokeDasharray = `${length * p} ${length}`;
   }
   scrollQueued = false;
@@ -442,6 +445,9 @@ function spawnAnimal(now, fromScroll = false) {
   if (document.body.dataset.level === 'yellow' && Math.random() < .25) return;
   let options = faunaKinds.filter(kind => kind.zones.includes(zone) && kind.name !== lastKind);
   if (!options.length) options = faunaKinds.filter(kind => kind.name !== lastKind);
+  // Orman defterinde henüz olmayan türlere öncelik ver: sayfanın sonuna gelen ziyaretçi çoğunu görmüş olsun.
+  const unseen = options.filter(kind => !seenKinds.has(kind.name));
+  if (unseen.length && Math.random() < .8) options = unseen;
   const kind = options[Math.floor(Math.random() * options.length)];
   if (!kind) return;
   const size = innerWidth < 620 ? 28 + Math.random() * 7 : 34 + Math.random() * 14;

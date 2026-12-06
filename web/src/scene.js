@@ -2,7 +2,7 @@
 // Each stop (section[data-stop]) maps to either a range of video frames or a still image.
 // When new videos arrive, replace a { still } entry with { frames: [from, to] } and add the frames.
 
-const FRAME_COUNT = 311;
+const FRAME_COUNT = 343;
 const TIMELINE = {
   1: { frames: [0, 12] },          // Orman girişi: maketin üstünden bakış
   2: { frames: [12, 36] },         // Neden?: kulenin yanından geçiş
@@ -11,7 +11,7 @@ const TIMELINE = {
   5: { frames: [160, 260] },       // Nehir geçidi: nehir boyunca kayalığa (video 3 + video 4'ün ilk yarısı)
   6: { frames: [261, 310], then: '06', fadeIn: true }, // Mağara girişi aydınlanır, sonra içerideki kart
   7: { still: '01' },              // Alarm anı: simülatör seviyesine göre değişir (bkz. LEVEL_STILL)
-  8: { still: '01', then: '08' },  // Testler: o anki durumdan şafağa
+  8: { frames: [311, 342], then: '08', fadeIn: true }, // Testler: ağaçların arasındaki yangın söner, şafak doğar
   9: { still: '08' },              // Şafak
 };
 
@@ -148,7 +148,6 @@ export function initScene(canvas) {
   addEventListener('level-change', e => {
     const key = LEVEL_STILL[e.detail] || '01';
     TIMELINE[7].still = key;
-    TIMELINE[8].still = key;
     stillAt(key);
     request();
   });

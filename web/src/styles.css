@@ -70,3 +70,4 @@ body{background:transparent}
 .stop h1,.stop h2,.stop p,.stop h3{text-shadow:0 2px 24px #07110dcc}
 .stop--cave,.stop--dawn{background:transparent}
 .site-footer p a{color:var(--peach);text-decoration:none;border-bottom:1px solid #f2b48c66}.site-footer p a:hover{border-bottom-color:var(--peach)}
+.fs-button{margin-left:10px}@media(max-width:620px){.fs-button .sound-label{display:none}}

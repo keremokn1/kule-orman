@@ -616,3 +616,37 @@ loadSummary().then(summary => {
   renderQuestions();
   updateModelLine();
 });
+
+
+// Tam ekran: tarayıcılar sayfanın kendiliğinden tam ekrana geçmesine izin vermez,
+// bu yüzden bir tıklama (veya F tuşu) gerekir. Desteklemeyen tarayıcıda düğme gizli kalır.
+{
+  const fsButton = $('#fullscreenToggle');
+  const root = document.documentElement;
+  const enter = root.requestFullscreen?.bind(root) || root.webkitRequestFullscreen?.bind(root);
+  const exit = document.exitFullscreen?.bind(document) || document.webkitExitFullscreen?.bind(document);
+  const current = () => document.fullscreenElement || document.webkitFullscreenElement;
+  if (fsButton && enter && exit && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
+    fsButton.hidden = false;
+    const toggle = () => {
+      try {
+        const r = current() ? exit() : enter();
+        r?.catch?.(() => {});
+      } catch { /* tarayıcı reddetti: sessizce geç */ }
+    };
+    const sync = () => {
+      const on = !!current();
+      fsButton.setAttribute('aria-pressed', String(on));
+      fsButton.setAttribute('aria-label', on ? 'Tam ekrandan çık (F)' : 'Tam ekrana geç (F)');
+      fsButton.querySelector('.sound-label').textContent = on ? 'ÇIK' : 'TAM EKRAN';
+      fsButton.querySelector('.sound-glyph').textContent = on ? '⤡' : '⤢';
+    };
+    fsButton.addEventListener('click', toggle);
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    document.addEventListener('keydown', (e) => {
+      const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
+      if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'f' || e.key === 'F')) toggle();
+    });
+  }
+}

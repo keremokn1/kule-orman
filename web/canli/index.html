@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1713" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="description" content="K.U.L.E. canlı panel: maketteki ESP32'nin sensör verisi gerçek zamanlı." />
+  <title>K.U.L.E. · Canlı</title>
+  <link rel="stylesheet" href="/src/canli.css" />
+</head>
+<body data-level="none">
+  <header class="lv-top">
+    <a class="lv-brand" href="../">K.U.L.E. <span>CANLI</span></a>
+    <div class="lv-status" id="status" role="status" aria-live="polite"><i></i><span>Maket bağlı değil</span></div>
+    <div class="lv-actions">
+      <button class="lv-btn lv-btn--primary" id="connect" type="button">Maketi bağla</button>
+      <button class="lv-btn" id="demo" type="button">Deneme verisi</button>
+      <button class="lv-btn" id="sound" type="button" aria-pressed="false">Sesli alarm: kapalı</button>
+      <button class="lv-btn" id="full" type="button">Tam ekran</button>
+    </div>
+  </header>
+
+  <div class="lv-demo-banner" id="demoBanner" hidden>DENEME VERİSİ · maket bağlı değil, değerler bilgisayar tarafından üretiliyor</div>
+
+  <main class="lv-main">
+    <section class="lv-level" id="levelBox" aria-live="assertive">
+      <span class="lv-micro">MAKETİN KARARI</span>
+      <strong id="levelName">Veri bekleniyor</strong>
+      <p id="levelReason">Maketi USB ile bilgisayara takın ve "Maketi bağla"ya basın.</p>
+      <small id="levelSource"></small>
+    </section>
+
+    <section class="lv-tiles">
+      <article class="lv-tile" id="tTemp"><span class="lv-micro">SICAKLIK · DHT22</span><b><span class="v">–</span><small>°C</small></b><canvas aria-hidden="true"></canvas><em>Sarı ≥ 35 · Kırmızı &gt; 45</em></article>
+      <article class="lv-tile" id="tHum"><span class="lv-micro">BAĞIL NEM · DHT22</span><b><span class="v">–</span><small>%</small></b><canvas aria-hidden="true"></canvas><em>Düşük nem riski artırır</em></article>
+      <article class="lv-tile" id="tSmoke"><span class="lv-micro">DUMAN · MQ-2</span><b><span class="v">–</span><small>ppm</small></b><canvas aria-hidden="true"></canvas><em>Sarı ≥ 300 · Kırmızı &gt; 800</em></article>
+      <article class="lv-tile" id="tFlame"><span class="lv-micro">ALEV · IR SENSÖR</span><b><span class="v">–</span></b><canvas aria-hidden="true"></canvas><em>Alev = Kırmızı</em></article>
+    </section>
+
+    <section class="lv-log">
+      <h2>Olay kaydı</h2>
+      <ol id="log"></ol>
+    </section>
+  </main>
+
+  <footer class="lv-foot">
+    <span id="lastSeen">Henüz veri yok</span>
+    <span>Seviyeyi maketin kendisi belirler; ekrandaki eşikler açıklama içindir.</span>
+    <a href="../">← Siteye dön</a>
+  </footer>
+
+  <div class="lv-unsupported" id="unsupported" hidden>
+    <strong>Bu tarayıcı USB bağlantısını desteklemiyor.</strong>
+    <p>Canlı panel için sunum bilgisayarında <b>Google Chrome</b> ya da <b>Microsoft Edge</b> kullanın (Safari ve telefon tarayıcılarında USB erişimi yok). "Deneme verisi" ile paneli yine de görebilirsiniz.</p>
+    <button class="lv-btn" id="unsupportedClose" type="button">Tamam</button>
+  </div>
+
+  <script type="module" src="/src/canli.js"></script>
+</body>
+</html>

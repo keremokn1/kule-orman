@@ -118,3 +118,10 @@ body{background:transparent}
   .sound-label{letter-spacing:.04em}
 }
 [hidden]{display:none!important}
+
+/* Canlı panel bağlantıları */
+.nav-live{color:#ff9a9c!important}
+.live-cta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:18px 8% 0;font-size:13px;color:#f4f1e8b0}
+.live-cta a{padding:9px 16px;border:1px solid #e5484d99;border-radius:99px;color:#ffd6d6;text-decoration:none}
+.live-cta a:hover{background:#e5484d22}
+@media(max-width:620px){.live-cta{margin:16px 0 0}}

@@ -1,4 +1,5 @@
 import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 // İçerik Güvenlik Politikası (CSP): tarayıcıya "bu sayfa yalnızca kendi dosyalarını
@@ -78,4 +79,13 @@ const prerenderPlugin = {
 export default defineConfig({
   base: './',
   plugins: [cspPlugin, prerenderPlugin],
+  build: {
+    rollupOptions: {
+      // İki sayfa: ana site ve canlı panel (/canli/)
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        canli: fileURLToPath(new URL('./canli/index.html', import.meta.url)),
+      },
+    },
+  },
 });

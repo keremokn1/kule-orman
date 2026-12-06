@@ -6,7 +6,11 @@ ESP32 tabanlı bir orman yangını erken uyarı maketi ile, aynı mantığı **g
 - **Veri hattı:** Manavgat'ın (Antalya) saatlik hava verisini her gün otomatik toplayan, doğrulayan, SQL ile yangın hava indeksi hesaplayan ve bir makine öğrenmesi modelini yeniden eğiten pipeline.
 - **Site:** Kaydırdıkça maketin içinde yolculuk yapılan, verileri ve model sonuçlarını canlı gösteren, soruları yanıtlayan "Bilge" asistanlı tek sayfa.
 
-> Canlı site: GitHub Pages adresi buraya · Okul projesi, Aralık 2026
+**Canlı site → [keremokn1.github.io/kule-orman](https://keremokn1.github.io/kule-orman/)** · Okul projesi, Sakarya Üniversitesi, Aralık 2026
+
+<p align="center">
+  <a href="https://keremokn1.github.io/kule-orman/"><img src="media/demo.gif" alt="Sitede kaydırdıkça maketin içinde ilerleyen yolculuk: orman girişi, sensör sahası, nehir, mağaradaki ESP32, simülatör ve testler" width="560"></a>
+</p>
 
 ## Mimari
 

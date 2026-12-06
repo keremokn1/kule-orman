@@ -61,6 +61,8 @@ function renderPipeline(s) {
     <div><b>${String(s.data_range[0]).slice(0, 4)}–${String(s.data_range[1]).slice(0, 4)}</b><span>veri aralığı</span></div>` : html``);
   const repo = safeUrl(projectConfig.repoUrl);
   const link = (text) => (repo ? html` · <a href="${repo}" rel="noopener noreferrer">${text}</a>` : html``);
+  const qNote = $('#dlQuality');
+  if (qNote) qNote.textContent = s && q.rows_quarantined === 0 ? 'Karantinada satır olmaması beklenen bir durum: Open-Meteo’nun ERA5 verisi temiz geliyor. Karantina kuralları (eksik, aralık dışı, tekrar eden saat) sentetik bozuk veriyle testlerde doğrulanıyor.' : '';
   render($('#dlSource'), s
     ? html`Kaynak: ${s.source} · ${s.location.name} · Son güncelleme ${new Date(s.generated_at).toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' })}${link("Kaynak kodu GitHub'da ↗")}`
     : html`Veri hattı GitHub'da ilk kez çalıştığında bu bölüm gerçek Manavgat verisiyle dolacak.${link('Kaynak kodu ↗')}`);
@@ -110,18 +112,26 @@ function renderModel(s) {
       <thead><tr><th>Yöntem</th><th>AUC</th><th>Kesinlik</th><th>Duyarlılık</th><th>F1</th></tr></thead>
       <tbody>
         ${row('Model: sıcaklık + nem + saat + mevsim', m.metrics)}
-        ${row(`Maket kuralı: ${String(m.baseline_rule.name).toLocaleLowerCase('tr')}`, m.baseline_rule)}
-        ${row('Rüzgâr sensörü de olsaydı', m.with_wind)}
+        ${row(`Maket kuralı: ${String(m.baseline_rule.name).replace(/^./, (c) => c.toLocaleLowerCase('tr'))}`, m.baseline_rule)}
+        ${row('Kontrol: rüzgâr da eklenirse', m.with_wind)}
       </tbody></table></div>
     <p class="dl-small">Eğitim ${String(m.train_period[0]).slice(0, 4)}–${String(m.train_period[1]).slice(0, 4)}, test ${m.test_period[0]} → ${m.test_period[1]} (${num(m.test_rows)} saat, model bu dönemi hiç görmedi). Test döneminde saatlerin ${pct(m.base_rate)}'i yüksek riskli.</p>
     <div class="dl-imp">${m.importance.map(i => html`<div><span>${i.feature}</span><i style="width:${(Math.abs(n0(i.weight)) / maxW) * 100}%;background:${n0(i.weight) > 0 ? '#f08a4b' : 'var(--green)'}"></i><b>${n0(i.weight) > 0 ? '+' : '−'}${num(Math.abs(n0(i.weight)), 2)}</b></div>`)}</div>
-    <p class="dl-small">Turuncu çubuk riski artıran, yeşil çubuk azaltan etkiyi gösterir.</p>`);
+    <p class="dl-small">Turuncu çubuk riski artıran, yeşil çubuk azaltan etkiyi gösterir.</p>
+    <p class="dl-small dl-caveat"><b>Son satıra dikkat:</b> rüzgâr eklenince AUC ${num(m.with_wind.auc, 2)}'e çıkıyor. Bu bir başarı değil: etiket (FFWI ≥ 30) zaten sıcaklık, nem ve rüzgârdan hesaplanıyor, model üçünü birden görünce riski değil formülü öğreniyor (etiket sızıntısı). Satır yalnızca bir kontrol olarak duruyor. Asıl model de bu yüzden gerçek yangın değil, yangın hava indeksi tahmin ediyor. Sonraki adım: etiketi gerçek yangın kayıtlarıyla (NASA FIRMS) değiştirmek.</p>`);
 }
 
 export function renderDataLab(s) {
   const root = $('#veri');
   if (!root) return;
   root.classList.toggle('is-empty', !s);
+  const wait = root.querySelector('.dl-wait');
+  if (wait && !s) {
+    wait.replaceChildren();
+    const h = document.createElement('h3'); h.textContent = 'Veri yüklenemedi';
+    const p = document.createElement('p'); p.className = 'dl-note'; p.textContent = 'Güncel veri şu an alınamadı. Sayfayı yenilemeyi deneyin.';
+    wait.append(h, p);
+  }
   renderPipeline(s);
   if (!s) return;
   renderToday(s); renderHeatmap(s); renderMonth(s);
@@ -143,7 +153,7 @@ export function dataQuestions(s) {
     { q: 'Günün hangi saati daha riskli?', keys: ['saat', 'öğlen', 'gece', 'sabah', 'akşam', 'hangi saat'], target: 'veri',
       answer: `Risk gün içinde en çok ${hourLabel(ins.peak_hour)} civarında yükseliyor: sıcaklık en yüksek, nem en düşük ve rüzgâr güçlü. En düşük risk ${hourLabel(ins.calmest_hour)} civarında, gece nem yükselince.` },
     ...(m ? [{ q: 'Yapay zekâ modeli ne kadar doğru?', keys: ['model', 'doğru', 'yapay', 'zeka', 'zekâ', 'ai', 'öğren'], target: 'veri',
-      answer: `Model yalnızca maketin ölçebildiği sıcaklık ve nemle, saat ve mevsimi de kullanarak yüksek riskli saatleri tahmin ediyor. Hiç görmediği test döneminde AUC ${num(m.metrics.auc, 2)}, F1 ${num(m.metrics.f1, 2)}; maketin sabit eşik kuralının F1'i ${num(m.baseline_rule.f1, 2)}. Rüzgâr sensörü eklenseydi F1 ${num(m.with_wind.f1, 2)} olurdu: en büyük eksiğimiz rüzgâr ölçümü.` }] : []),
+      answer: `Model yalnızca maketin ölçebildiği sıcaklık ve nemle, saat ve mevsimi de kullanarak yangın hava indeksinin yüksek olduğu saatleri tahmin ediyor. Hiç görmediği test döneminde AUC ${num(m.metrics.auc, 2)}, F1 ${num(m.metrics.f1, 2)}; maketin sabit eşik kuralının F1'i ${num(m.baseline_rule.f1, 2)}. Dürüst bir not: etiket gerçek yangın kaydı değil, sıcaklık, nem ve rüzgârdan hesaplanan bir indeks. Rüzgârı da verince model formülü neredeyse birebir öğreniyor (F1 ${num(m.with_wind.f1, 2)}), bu bir başarı değil, etiket sızıntısı. Sonraki adım gerçek yangın kayıtlarıyla (NASA FIRMS) eğitmek.` }] : []),
     { q: 'Veriler nereden geliyor?', keys: ['veri', 'nereden', 'kaynak', 'open-meteo', 'pipeline', 'github', 'nasıl toplan'], target: 'veri',
       answer: `GitHub Actions günde dört kez ${s.location.name}'ın saatlik sıcaklık, nem, rüzgâr ve yağış verisini Open-Meteo'dan çekiyor. Veri doğrulanıyor (bozuk satırlar silinmeden karantinaya alınıyor), DuckDB veri ambarına yükleniyor, SQL ile risk indeksi hesaplanıyor, model yeniden eğitiliyor ve bu sayfa güncelleniyor. Şu an ${num(s.quality.rows_total)} saatlik kayıt var.` },
     { q: 'Rekor riskli gün hangisiydi?', keys: ['rekor', 'en yüksek', 'en kötü', 'en tehlikeli'], target: 'veri',

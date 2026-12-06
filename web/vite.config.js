@@ -57,6 +57,7 @@ const prerenderPlugin = {
       `<div><b>${esc(String(s.data_range?.[0]).slice(0, 4))}–${esc(String(s.data_range?.[1]).slice(0, 4))}</b><span>veri aralığı</span></div>`);
     html = fill(html, 'dlSource', `Kaynak: ${esc(s.source)} · ${esc(s.location?.name)} · Son güncelleme ${esc(when)} · ` +
       `<a href="https://github.com/keremokn1/kule-orman" rel="noopener noreferrer">Kaynak kodu GitHub'da ↗</a>`);
+    if (q.rows_quarantined === 0) html = fill(html, 'dlQuality', 'Karantinada satır olmaması beklenen bir durum: Open-Meteo’nun ERA5 verisi temiz geliyor. Karantina kuralları (eksik, aralık dışı, tekrar eden saat) sentetik bozuk veriyle testlerde doğrulanıyor.');
     html = fill(html, 'dlNow', `<span class="micro">ŞU AN · ${esc(String(s.location?.name || '').toLocaleUpperCase('tr'))}</span>` +
       `<div class="dl-gauge"><b>${nf(n.ffwi)}</b><small>/ 100</small></div><strong>${esc(n.band)} risk</strong>` +
       `<p>${nf(n.temperature_c, 1)} °C · nem %${nf(n.humidity_pct)} · rüzgâr ${nf(n.wind_kmh)} km/sa</p>`);
@@ -65,13 +66,11 @@ const prerenderPlugin = {
       html = fill(html, 'dlModel', `<p class="dl-q">${esc(m.question)}</p><div class="scroll"><table class="dl-table">` +
         '<thead><tr><th>Yöntem</th><th>AUC</th><th>Kesinlik</th><th>Duyarlılık</th><th>F1</th></tr></thead><tbody>' +
         row('Model: sıcaklık + nem + saat + mevsim', m.metrics) +
-        row(`Maket kuralı: ${String(m.baseline_rule?.name || '').toLocaleLowerCase('tr')}`, m.baseline_rule) +
-        row('Rüzgâr sensörü de olsaydı', m.with_wind) + '</tbody></table></div>' +
-        `<p class="dl-small">Eğitim ${esc(String(m.train_period?.[0]).slice(0, 4))}–${esc(String(m.train_period?.[1]).slice(0, 4))}, test ${esc(m.test_period?.[0])} → ${esc(m.test_period?.[1])} (${nf(m.test_rows)} saat).</p>`);
+        row(`Maket kuralı: ${String(m.baseline_rule?.name || '').replace(/^./, (c) => c.toLocaleLowerCase('tr'))}`, m.baseline_rule) +
+        row('Kontrol: rüzgâr da eklenirse', m.with_wind) + '</tbody></table></div>' +
+        `<p class="dl-small">Eğitim ${esc(String(m.train_period?.[0]).slice(0, 4))}–${esc(String(m.train_period?.[1]).slice(0, 4))}, test ${esc(m.test_period?.[0])} → ${esc(m.test_period?.[1])} (${nf(m.test_rows)} saat).</p>` +
+        `<p class="dl-small dl-caveat"><b>Son satıra dikkat:</b> rüzgâr eklenince AUC ${nf(m.with_wind?.auc, 2)}'e çıkıyor. Bu bir başarı değil: etiket (FFWI ≥ 30) zaten sıcaklık, nem ve rüzgârdan hesaplanıyor, model üçünü birden görünce riski değil formülü öğreniyor (etiket sızıntısı). Satır yalnızca bir kontrol olarak duruyor. Asıl model de bu yüzden gerçek yangın değil, yangın hava indeksi tahmin ediyor. Sonraki adım: etiketi gerçek yangın kayıtlarıyla (NASA FIRMS) değiştirmek.</p>`);
     }
-    // Bekleme metni yalnızca veri gerçekten yoksa görünür; derlemede veri varsa ona göre yazılır.
-    html = html.replace(/<h3>İlk veri bekleniyor<\/h3><p class="dl-note">[^<]*<\/p>/,
-      '<h3>Veri yüklenemedi</h3><p class="dl-note">Güncel veri şu an alınamadı. Sayfayı yenilemeyi deneyin.</p>');
     return html;
   },
 };

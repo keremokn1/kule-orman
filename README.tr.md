@@ -33,7 +33,7 @@ flowchart LR
 | Adım | Dosya | Ne yapar |
 |---|---|---|
 | 1 · Toplama | `pipeline/ingest.py` | Open-Meteo'dan veriyi ay ay çeker, **hiç değiştirmeden** `data/raw/` altına yazar. Limit/hata olursa bekleyip tekrar dener. |
-| 2 · Doğrulama | `pipeline/validate.py` | Eksik değer, fiziksel aralık dışı değer ve tekrar eden saatleri bulur. Bozuk satırı silmez, **nedenini yazarak karantinaya alır.** |
+| 2 · Doğrulama | `pipeline/validate.py` | Eksik değer, fiziksel aralık dışı değer ve tekrar eden saatleri bulur. Bozuk satırı silmez, **nedenini yazarak karantinaya alır.** Gerçek veride karantina şu an boş, çünkü Open-Meteo'nun ERA5 verisi temiz geliyor; kurallar `tests/test_validate.py`'de sentetik bozuk veriyle doğrulanıyor. |
 | 3 · Yükleme | `pipeline/load.py` | Temiz ve karantina tablolarını DuckDB veri ambarına yükler. Ambar her çalıştırmada sıfırdan kurulur, yani **idempotent**tir. |
 | 4 · Dönüştürme | `sql/*.sql` | Saatlik seri → Fosberg Yangın Hava İndeksi → günlük özet → ay × saat örüntüleri. İş mantığı SQL'dedir. |
 | 5 · Model | `pipeline/model.py` | DHT22'nin ölçebildiği sıcaklık ve nemle, saat ve mevsimi de kullanarak yüksek riskli saatleri tahmin eden lojistik regresyon. |
@@ -64,12 +64,13 @@ Test dönemi: 1 Ocak 2025 – 6 Aralık 2026 (16.911 saat, model bu dönemi hiç
 |---|---|---:|---:|---:|---:|
 | Maketin sabit kuralı | sıcaklık ≥ 35 °C veya nem < %25 | – | 0,20 | 0,45 | 0,28 |
 | **Model (lojistik regresyon)** | sıcaklık, nem, saat, mevsim | **0,95** | **0,23** | **0,58** | **0,33** |
-| Rüzgâr sensörü de olsaydı | + rüzgâr | 1,00 | 0,92 | 1,00 | 0,96 |
+| Kontrol: rüzgâr da eklenirse (etiket sızıntısı) | + rüzgâr | 1,00 | 0,92 | 1,00 | 0,96 |
 
 Nasıl okunmalı:
 - Aynı sensörlerle model, maketin kuralından **F1'de %20 daha iyi** (0,28 → 0,33) ve yüksek riskli saatlerin daha büyük kısmını yakalıyor (duyarlılık 0,45 → 0,58).
 - Kesinliğin düşük görünmesinin sebebi pozitif sınıfın çok seyrek olması (%1,8). AUC 0,95, modelin riskli ve risksiz saatleri sıralamada iyi ayırdığını gösteriyor.
-- "Rüzgâr da olsaydı" satırının neredeyse kusursuz çıkması beklenen bir şey: hedef etiket (FFWI ≥ 30) zaten sıcaklık, nem ve rüzgârdan hesaplanıyor. Bu satırın asıl mesajı, **maketteki en büyük eksiğin rüzgâr ölçümü** olduğu. Gerçek yangın tahmini değildir (bkz. Sınırlamalar).
+- **"Rüzgâr da eklenirse" satırı bir sonuç değil, sızıntı kontrolü.** Hedef etiket (FFWI ≥ 30) zaten sıcaklık, nem ve rüzgârdan hesaplanıyor. Model üçünü birden görünce riski değil formülü öğreniyor (AUC 1,00). Bunu görünür kılmak için tabloda bilerek duruyor.
+- Aynı sebeple asıl model de **yangını değil, yangın hava indeksini** tahmin ediyor: maketin iki sensörünün bu indeksi ne kadar yakalayabildiğini ölçüyor. Sonraki adım, etiketi gerçek yangın kayıtlarıyla (NASA FIRMS) değiştirmek.
 
 ## Çalıştırma
 

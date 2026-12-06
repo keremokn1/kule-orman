@@ -62,3 +62,4 @@
 @media(max-width:900px){.dl-head,.dl-row,.dl-row2{grid-template-columns:minmax(0,1fr)}.dl-steps{grid-template-columns:repeat(3,minmax(0,1fr))}#dlFacts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.dl-steps{grid-template-columns:repeat(2,minmax(0,1fr))}#dlWeek{gap:5px}.dl-day small{display:none}#dlHeat{grid-template-columns:26px repeat(24,minmax(0,1fr));gap:1px}.dl-imp div{grid-template-columns:110px minmax(0,1fr) 40px}}
 .question-chip--model{border-color:var(--peach);color:var(--peach)}
+.dl-caveat{border-left:2px solid var(--peach);padding:8px 0 8px 12px;color:#f4f1e8c8}.dl-caveat b{color:var(--peach);font-weight:600}

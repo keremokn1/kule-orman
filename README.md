@@ -24,12 +24,13 @@ Test period: 1 Jan 2025 – 6 Dec 2026 (16,911 hours the model never saw). Only 
 |---|---|---:|---:|---:|---:|
 | Diorama's fixed rule | temperature ≥ 35 °C or humidity < 25% | – | 0.20 | 0.45 | 0.28 |
 | **Model (logistic regression)** | temperature, humidity, hour, season | **0.95** | **0.23** | **0.58** | **0.33** |
-| With a wind sensor | + wind | 1.00 | 0.92 | 1.00 | 0.96 |
+| Check: add wind too (label leakage) | + wind | 1.00 | 0.92 | 1.00 | 0.96 |
 
 How to read it:
 - With the same sensors, the model beats the diorama's rule by **20% on F1** (0.28 → 0.33) and catches more of the high-risk hours (recall 0.45 → 0.58).
 - Precision looks low because the positive class is rare (1.8%). An AUC of 0.95 means the model ranks risky and safe hours well.
-- The near-perfect "with wind" row is expected: the target label (FFWI ≥ 30) is itself computed from temperature, humidity and wind. Its real message is that **wind is the diorama's biggest missing measurement**. This is not a fire-occurrence predictor (see Limitations).
+- **The "add wind too" row is a leakage check, not a result.** The target label (FFWI ≥ 30) is itself computed from temperature, humidity and wind, so a model that sees all three simply re-learns the formula (AUC 1.00). It is kept on purpose to make that visible.
+- For the same reason the main model predicts a **fire-weather index, not fires**: it measures how much of the index the diorama's two sensors can recover. The next step is to replace the label with real fire detections (NASA FIRMS).
 
 ## Architecture
 
@@ -59,7 +60,7 @@ flowchart LR
 ## Engineering decisions
 
 - **Raw data is immutable**, everything downstream can be rebuilt from it.
-- **Quarantine instead of drop:** data quality is measured and visible (rows checked, rows quarantined, reasons).
+- **Quarantine instead of drop:** data quality is measured and visible (rows checked, rows quarantined, reasons). On the real data the quarantine is currently empty because Open-Meteo's ERA5 data arrives clean; the rules (missing, out-of-range, duplicate timestamp) are verified with synthetic bad data in `tests/test_validate.py`.
 - **Idempotent runs:** re-running produces the same warehouse; partial downloads resume on the next run.
 - **Time-based evaluation** (train 2019–2024, test 2025→) instead of a random split, so the model is tested on the future, and **always against a baseline**.
 - **One formula, two implementations:** FFWI is written in SQL and independently in Python; tests check they agree.

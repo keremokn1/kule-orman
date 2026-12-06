@@ -26,9 +26,22 @@ let kuleSummary = null; // veri hattının ürettiği özet (Bilge'nin modele so
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-$('#schoolName').textContent = projectConfig.schoolName;
-$('#className').textContent = projectConfig.className;
-$('#studentNames').textContent = projectConfig.students;
+// Alt bilgi: boş alanları ayırıcısıyla birlikte gizle, depo adresi varsa bağlantı ekle.
+{
+  const footerLine = $('#schoolName').parentElement;
+  const parts = [projectConfig.schoolName, projectConfig.className, projectConfig.students].filter((v) => v && v.trim());
+  footerLine.replaceChildren();
+  parts.forEach((text, i) => {
+    if (i) { const sep = document.createElement('i'); sep.textContent = '·'; footerLine.append(sep); }
+    footerLine.append(document.createTextNode(text));
+  });
+  if (/^https:\/\//.test(projectConfig.repoUrl || '')) {
+    const sep = document.createElement('i'); sep.textContent = '·';
+    const a = document.createElement('a');
+    a.href = projectConfig.repoUrl; a.rel = 'noopener noreferrer'; a.textContent = 'Kaynak kod ↗';
+    footerLine.append(sep, a);
+  }
+}
 function setOwlEyes(level) {
   const colors = { g: 'var(--green)', y: 'var(--yellow)', r: 'var(--red)' };
   $$('.owl-eye').forEach(eye => { eye.style.fill = colors[level] || colors.g; });

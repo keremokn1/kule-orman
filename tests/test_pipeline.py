@@ -96,3 +96,24 @@ def test_declared_size_is_checked_before_reading():
     import pytest as _pt
     with _pt.raises(ingest.ResponseTooLarge):
         ingest._read_limited(_FakeResp(b"{}", declared="999999999"), 1000)
+
+
+def test_connection_drop_while_reading_body_is_retried(sandbox, monkeypatch):
+    """Yanıt başlığı gelip gövde okunurken bağlantı koparsa istek tekrarlanır."""
+    from pipeline import ingest
+
+    class Dropping(_FakeResp):
+        def iter_content(self, chunk_size):
+            yield b'{"a":'
+            raise ingest.requests.exceptions.ChunkedEncodingError("bağlantı koptu")
+
+    calls = []
+
+    def get(*a, **k):
+        calls.append(1)
+        return Dropping(b"") if len(calls) == 1 else _FakeResp(b'{"ok": 1}')
+
+    monkeypatch.setattr(ingest.requests, "get", get)
+    monkeypatch.setattr(ingest.time, "sleep", lambda s: None)
+    assert ingest._get_json("https://example.test", {}) == {"ok": 1}
+    assert len(calls) == 2

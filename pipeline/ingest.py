@@ -49,9 +49,16 @@ def _get_json(url: str, params: dict, attempts: int = 4) -> dict:
             continue
         if resp.status_code == 200:
             try:
-                return json.loads(_read_limited(resp, config.MAX_RESPONSE_BYTES))
+                body = _read_limited(resp, config.MAX_RESPONSE_BYTES)
+            except requests.RequestException as exc:  # gövde okunurken bağlantı koptu
+                wait = 10 * (i + 1)
+                print(f"  ! okuma sırasında ağ hatası ({type(exc).__name__}), {wait} sn sonra tekrar denenecek")
+                time.sleep(wait)
+                continue
             finally:
                 resp.close()
+            return json.loads(body)  # bozuk JSON: ValueError, çağıran bu yanıtı atlar
+        resp.close()
         if resp.status_code in (429, 500, 502, 503, 504):
             wait = 10 * (i + 1)
             print(f"  ! {resp.status_code}, {wait} sn sonra tekrar denenecek")

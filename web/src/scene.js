@@ -21,7 +21,10 @@ const LEVEL_STILL = { g: '01', y: 'sari', r: '07' };
 export function initScene(canvas) {
   const ctx = canvas.getContext('2d', { alpha: false });
   const sections = [...document.querySelectorAll('[data-stop]')];
-  const hd = innerWidth * Math.min(devicePixelRatio || 1, 2) > 1500;
+  // Dikey telefonda 16:9 karenin yalnızca ortadaki dar şeridi görünür ve büyütülür.
+  // Bu yüzden karar ekranın genişliğine değil, karenin ne kadar büyütüleceğine göre verilir.
+  const coverW = Math.max(innerWidth, innerHeight * 16 / 9) * Math.min(devicePixelRatio || 1, 2);
+  const hd = coverW > 1500;
   const frameDir = hd ? './frames-hd/' : './frames/';
   const stillDir = hd ? './scene-hd/' : './scene/';
   const SRC_W = hd ? 1920 : 1280, SRC_H = hd ? 1080 : 720;  // tüm kareler 16:9 ve aynı boyutta
@@ -36,7 +39,8 @@ export function initScene(canvas) {
   const bitmaps = new Map();      // kare no → ImageBitmap
   const decoding = new Set();     // açılmakta olan kareler
   const stillBlobs = {}, stillBitmaps = {};
-  let target = { w: 1, h: 1 };    // açılan karelerin boyutu (tuvali tam kaplayacak şekilde)
+  let target = { w: 1, h: 1 };    // açılan karelerin boyutu
+  let crop = { x: 0, y: 0, w: 1, h: 1 };  // karenin ekranda görünen kısmı (yalnızca o açılır)
   let generation = 0;             // boyut değişince eski açılmış kareler geçersiz
   let queued = false;
   let shown = null, goal = 1, lastTime = 0;  // ekranda gösterilen ve hedeflenen konum
@@ -53,10 +57,13 @@ export function initScene(canvas) {
       await im.decode();
       return im;
     }
+    // Yalnızca ekranda görünen kısmı aç: dikey telefonda bellek ~3 kat azalır, netlik artar.
     try {
-      return await createImageBitmap(blob, { resizeWidth: target.w, resizeHeight: target.h, resizeQuality: 'medium' });
+      return await createImageBitmap(blob, crop.x, crop.y, crop.w, crop.h,
+        { resizeWidth: target.w, resizeHeight: target.h, resizeQuality: 'high' });
     } catch {
-      return createImageBitmap(blob);  // boyutlandırma seçeneğini desteklemeyen tarayıcı
+      try { return await createImageBitmap(blob, crop.x, crop.y, crop.w, crop.h); } catch { /* sonraki */ }
+      return createImageBitmap(blob);  // kırpma/boyutlandırma desteklemeyen tarayıcı
     }
   }
   const dims = b => ({ w: b.width || b.naturalWidth, h: b.height || b.naturalHeight });
@@ -122,8 +129,13 @@ export function initScene(canvas) {
     canvas.height = Math.round(h * dpr * scale);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'medium';
-    const s = Math.max(canvas.width / SRC_W, canvas.height / SRC_H);
-    const next = { w: Math.round(SRC_W * s), h: Math.round(SRC_H * s) };
+    // Görünen kısım: tuvalin en-boy oranında, karenin ortası.
+    const aspect = canvas.width / canvas.height;
+    const cw = Math.min(SRC_W, Math.round(SRC_H * aspect)), ch = Math.min(SRC_H, Math.round(SRC_W / aspect));
+    crop = { x: Math.round((SRC_W - cw) / 2), y: Math.round((SRC_H - ch) / 2), w: cw, h: ch };
+    // Açılan kare tuvalden büyük olmasın (bellek), kaynaktan da büyük olmasın (büyütmeyi çizim yapar).
+    const k = Math.min(1, canvas.width / cw);
+    const next = { w: Math.round(cw * k), h: Math.round(ch * k) };
     if (next.w !== target.w || next.h !== target.h) {
       target = next;
       generation++;

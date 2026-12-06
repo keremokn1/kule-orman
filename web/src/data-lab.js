@@ -64,8 +64,8 @@ function renderPipeline(s) {
   const qNote = $('#dlQuality');
   if (qNote) qNote.textContent = s && q.rows_quarantined === 0 ? 'Karantinada satır olmaması beklenen bir durum: Open-Meteo’nun ERA5 verisi temiz geliyor. Karantina kuralları (eksik, aralık dışı, tekrar eden saat) sentetik bozuk veriyle testlerde doğrulanıyor.' : '';
   render($('#dlSource'), s
-    ? html`Kaynak: ${s.source} · ${s.location.name} · Son güncelleme ${new Date(s.generated_at).toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' })}${link("Kaynak kodu GitHub'da ↗")}`
-    : html`Veri hattı GitHub'da ilk kez çalıştığında bu bölüm gerçek Manavgat verisiyle dolacak.${link('Kaynak kodu ↗')}`);
+    ? html`Kaynak: ${s.source} · ${s.location.name} · Son güncelleme ${new Date(s.generated_at).toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' })}${link("Kaynak kodu GitHub'da ↗︎")}`
+    : html`Veri hattı GitHub'da ilk kez çalıştığında bu bölüm gerçek Manavgat verisiyle dolacak.${link('Kaynak kodu ↗︎')}`);
 }
 
 function renderToday(s) {

@@ -96,3 +96,25 @@ body{background:transparent}
   .site-footer{padding-bottom:42px}
   .world__haze{display:none}
 }
+
+/* Bölümler menüsü (yalnızca telefonda görünür) */
+.menu-button{display:none}
+.nav-extra{display:none}
+@media(max-width:620px){
+  .menu-button{display:flex;flex-direction:column;justify-content:center;gap:4px;width:40px;height:36px;margin-left:8px;padding:0 11px;border:1px solid #ffffff40;border-radius:99px;background:#0b171366;cursor:pointer}
+  .menu-button span{display:block;height:1.5px;background:#f4f1e8;border-radius:2px;transition:transform .2s,opacity .2s}
+  .topbar.menu-open .menu-button span:nth-child(1){transform:translateY(5.5px) rotate(45deg)}
+  .topbar.menu-open .menu-button span:nth-child(2){opacity:0}
+  .topbar.menu-open .menu-button span:nth-child(3){transform:translateY(-5.5px) rotate(-45deg)}
+  .topbar.menu-open .main-nav{display:flex;position:fixed;top:66px;left:10px;right:10px;flex-direction:column;align-items:stretch;gap:0;padding:6px 0;border:1px solid #f4f1e82c;border-radius:14px;background:#0b1713f5;box-shadow:0 18px 40px #0008;font-size:15px}
+  .topbar.menu-open .main-nav a{display:block;padding:13px 20px;border-bottom:1px solid #f4f1e814;color:#f4f1e8}
+  .topbar.menu-open .main-nav a:last-child{border-bottom:0}
+  /* Ses modu telefonda da seçilebilsin (ses seviyesi telefonun tuşlarıyla) */
+  .sound-mode{display:block!important;max-width:112px;margin-left:6px;font-size:16px;padding:4px 8px} /* 16px: iPhone odaklanınca sayfayı yakınlaştırmasın */
+  .audio-controls{margin-left:auto}
+}
+@media(max-width:400px){
+  .wordmark span:not(.wordmark__icon){display:none}
+  .sound-label{letter-spacing:.04em}
+}
+[hidden]{display:none!important}

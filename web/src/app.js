@@ -38,7 +38,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   parts.forEach((text, i) => { if (i) footerLine.append(sep()); footerLine.append(document.createTextNode(text)); });
   links.forEach(([label, url]) => {
     const a = document.createElement('a');
-    a.href = url; a.rel = 'noopener noreferrer'; a.textContent = `${label} ↗`;
+    a.href = url; a.rel = 'noopener noreferrer'; a.textContent = `${label} ↗︎`;
     footerLine.append(sep(), a);
   });
 }
@@ -208,7 +208,7 @@ function ask(item, userText = item.q) {
     answer.textContent += item.answer.slice(i, i + 2); i += 2; chatMessages.scrollTop = chatMessages.scrollHeight;
     if (i >= item.answer.length) {
       clearInterval(typingTimer);
-      const jump = document.createElement('button'); jump.type = 'button'; jump.className = 'jump-button'; jump.textContent = 'Bu bölüme götür ↗';
+      const jump = document.createElement('button'); jump.type = 'button'; jump.className = 'jump-button'; jump.textContent = 'Bu bölüme götür ↗︎';
       jump.addEventListener('click', () => { closeChat(); document.getElementById(item.target)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' }); });
       answer.append(document.createElement('br'), jump); renderQuestions(); keepInView(answer);
     }
@@ -662,7 +662,8 @@ loadSummary().then(summary => {
   const enter = root.requestFullscreen?.bind(root) || root.webkitRequestFullscreen?.bind(root);
   const exit = document.exitFullscreen?.bind(document) || document.webkitExitFullscreen?.bind(document);
   const current = () => document.fullscreenElement || document.webkitFullscreenElement;
-  if (fsButton && enter && exit && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
+  const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+  if (fsButton && enter && exit && !touchOnly && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
     fsButton.hidden = false;
     const toggle = () => {
       try {
@@ -675,7 +676,7 @@ loadSummary().then(summary => {
       fsButton.setAttribute('aria-pressed', String(on));
       fsButton.setAttribute('aria-label', on ? 'Tam ekrandan çık (F)' : 'Tam ekrana geç (F)');
       fsButton.querySelector('.sound-label').textContent = on ? 'ÇIK' : 'TAM EKRAN';
-      fsButton.querySelector('.sound-glyph').textContent = on ? '⤡' : '⤢';
+      fsButton.querySelector('.sound-glyph').textContent = on ? '⤡︎' : '⤢︎';
     };
     fsButton.addEventListener('click', toggle);
     document.addEventListener('fullscreenchange', sync);
@@ -685,4 +686,19 @@ loadSummary().then(summary => {
       if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'f' || e.key === 'F')) toggle();
     });
   }
+}
+
+
+// Telefonda bölümler menüsü: üç çizgili düğme açar, bir bölüme dokununca kapanır.
+{
+  const topbar = $('.topbar'), menuButton = $('#menuToggle'), nav = $('#mainNav');
+  const setMenu = (open) => {
+    topbar.classList.toggle('menu-open', open);
+    menuButton.setAttribute('aria-expanded', String(open));
+    menuButton.setAttribute('aria-label', open ? 'Bölümler menüsünü kapat' : 'Bölümler menüsünü aç');
+  };
+  menuButton?.addEventListener('click', () => setMenu(!topbar.classList.contains('menu-open')));
+  nav?.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.topbar')) setMenu(false); });
 }

@@ -56,7 +56,7 @@ const prerenderPlugin = {
       `<div><b>${nf(q.rows_quarantined)}</b><span>satır karantinada</span></div>` +
       `<div><b>${esc(String(s.data_range?.[0]).slice(0, 4))}–${esc(String(s.data_range?.[1]).slice(0, 4))}</b><span>veri aralığı</span></div>`);
     html = fill(html, 'dlSource', `Kaynak: ${esc(s.source)} · ${esc(s.location?.name)} · Son güncelleme ${esc(when)} · ` +
-      `<a href="https://github.com/keremokn1/kule-orman" rel="noopener noreferrer">Kaynak kodu GitHub'da ↗</a>`);
+      `<a href="https://github.com/keremokn1/kule-orman" rel="noopener noreferrer">Kaynak kodu GitHub'da ↗︎</a>`);
     if (q.rows_quarantined === 0) html = fill(html, 'dlQuality', 'Karantinada satır olmaması beklenen bir durum: Open-Meteo’nun ERA5 verisi temiz geliyor. Karantina kuralları (eksik, aralık dışı, tekrar eden saat) sentetik bozuk veriyle testlerde doğrulanıyor.');
     html = fill(html, 'dlNow', `<span class="micro">ŞU AN · ${esc(String(s.location?.name || '').toLocaleUpperCase('tr'))}</span>` +
       `<div class="dl-gauge"><b>${nf(n.ffwi)}</b><small>/ 100</small></div><strong>${esc(n.band)} risk</strong>` +

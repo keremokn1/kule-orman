@@ -164,6 +164,8 @@ updateSimulation(false);
 const launcher = $('#owlLauncher'), chatPanel = $('#chatPanel'), chatClose = $('#chatClose'), chatMessages = $('#chatMessages'), questionList = $('#questionList'), form = $('#chatForm'), input = $('#chatInput');
 let typingTimer;
 function renderQuestions() {
+  // Öneriler her zaman son mesajın altında dursun; üstte kalırsa yeniden dolunca cevabı aşağı iter.
+  chatMessages.append(questionList);
   questionList.replaceChildren();
   [...questions, ...dataQs].forEach(item => {
     const button = document.createElement('button'); button.className = 'question-chip'; button.type = 'button'; button.textContent = item.q;
@@ -191,6 +193,11 @@ chatClose.addEventListener('click', closeChat);
 $$('[data-open-chat]').forEach(button => button.addEventListener('click', openChat));
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && chatPanel.classList.contains('is-open')) closeChat(); });
 function addBubble(text, kind) { const bubble = document.createElement('div'); bubble.className = `chat-bubble ${kind}`; bubble.textContent = text; chatMessages.append(bubble); chatMessages.scrollTop = chatMessages.scrollHeight; return bubble; }
+// Cevabın sonu görünür kalsın, öneriler hemen altında başlasın.
+function keepInView(bubble) {
+  const box = chatMessages.getBoundingClientRect(), b = bubble.getBoundingClientRect();
+  if (b.bottom > box.bottom - 8) chatMessages.scrollTop += b.bottom - box.bottom + 40;
+}
 function ask(item, userText = item.q) {
   addBubble(userText, 'user'); questionList.replaceChildren();
   const answer = addBubble('', 'bot'); let i = 0; clearInterval(typingTimer);
@@ -200,7 +207,7 @@ function ask(item, userText = item.q) {
       clearInterval(typingTimer);
       const jump = document.createElement('button'); jump.type = 'button'; jump.className = 'jump-button'; jump.textContent = 'Bu bölüme götür ↗';
       jump.addEventListener('click', () => { closeChat(); document.getElementById(item.target)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' }); });
-      answer.append(document.createElement('br'), jump); renderQuestions();
+      answer.append(document.createElement('br'), jump); renderQuestions(); keepInView(answer);
     }
   }, 18);
 }
@@ -219,7 +226,7 @@ form.addEventListener('submit', event => {
   }
   const match = findAnswer(text);
   if (match) ask(match, text);
-  else { addBubble(fallback, 'bot'); renderQuestions(); chatMessages.scrollTop = chatMessages.scrollHeight; }
+  else { const bubble = addBubble(fallback, 'bot'); renderQuestions(); keepInView(bubble); }
 });
 
 // Cursor-following firefly and magnetic CTA (desktop pointer only).

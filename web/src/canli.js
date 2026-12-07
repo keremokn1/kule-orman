@@ -6,6 +6,7 @@ import '@fontsource/dm-mono/400.css';
 import '@fontsource/instrument-serif/400.css';
 import '@fontsource/instrument-serif/400-italic.css';
 import { parseLine, assess, lineSplitter } from './canli-parse.js';
+import { createBuffer, features, probability, judge, sessionSummary, yearSummary } from './yavru.js';
 
 const $ = (s) => document.querySelector(s);
 const LEVEL_TEXT = { green: 'NORMAL', yellow: 'DİKKAT', red: 'ALARM' };
@@ -89,6 +90,8 @@ function show(r) {
   $('#levelReason').textContent = a.reasons.length ? a.reasons.join(' · ') : 'Tüm değerler eşiklerin altında.';
   $('#levelSource').textContent = `${LEVEL_LED[a.level]}${a.fromDevice ? ' · seviyeyi maket belirledi' : ' · seviye eşiklerden hesaplandı'}`;
   $('#levelBox').style.setProperty('--c', col[a.level]);
+
+  cubUpdate(r, a.level);
 
   if (a.level !== state.level) {
     if (state.level) log(`${LEVEL_TEXT[state.level]} → ${LEVEL_TEXT[a.level]}${a.reasons.length ? ' · ' + a.reasons[0] : ''}`, a.level);
@@ -219,13 +222,24 @@ function startDemo() {
   $('#demo').textContent = 'Denemeyi durdur';
   log('Deneme verisi başladı (maket bağlı değil)');
   let k = 0;
+  // 100 sn'lik senaryo (2 sn'de bir ölçüm): sakin → yemek dumanı (yanlış alarm) → sakin → yangın → söndürme
   const tick = () => {
     k++;
-    const phase = k % 40;  // 80 sn'lik senaryo: normal → duman → alev → geri dönüş
-    const smoke = phase < 10 ? 120 + Math.random() * 40 : phase < 20 ? 200 + (phase - 10) * 80 : phase < 28 ? 950 : 950 - (phase - 28) * 75;
-    const flame = phase >= 22 && phase < 26;
-    const temp = 27 + (phase >= 20 && phase < 30 ? 6 : 0) + Math.random() * 0.4;
-    show({ temperature: temp, humidity: 48 - (phase >= 20 && phase < 30 ? 10 : 0) + Math.random(), smoke: Math.max(90, smoke), flame, deviceLevel: null });
+    const ph = k % 75;
+    let smoke = 115 + Math.random() * 8, temp = 24 + Math.random() * 0.2, hum = 55 + Math.random() * 0.6, flame = false;
+    if (ph >= 8 && ph < 16) smoke += 380 * Math.sin(Math.PI * (ph - 7) / 9) ** 2;        // yemek dumanı
+    if (ph >= 28 && ph < 60) {                                                          // yangın
+      const s = (ph - 28) * 2;
+      smoke += 1400 * (1 - Math.exp(-s / 40));
+      temp += 9 * (1 - Math.exp(-s / 70));
+      hum -= 9 * (1 - Math.exp(-s / 70));
+      flame = s > 36;
+    }
+    if (ph >= 60) {                                                                     // söndürüldü
+      const s = (ph - 60) * 2;
+      smoke += 1300 * Math.exp(-s / 25); temp += 8 * Math.exp(-s / 40); hum -= 8 * Math.exp(-s / 40);
+    }
+    show({ temperature: temp, humidity: hum, smoke, flame, deviceLevel: null });
   };
   tick();
   state.demoTimer = setInterval(tick, 2000);
@@ -252,3 +266,87 @@ $('#full').addEventListener('click', () => {
 if (!document.documentElement.requestFullscreen) $('#full').hidden = true;
 
 $('#unsupportedClose')?.addEventListener('click', () => { $('#unsupported').hidden = true; });
+
+
+// ---------- Yavru baykuş ----------
+const cub = {
+  model: null, year: null, buf: createBuffer(), mood: null, lastSaid: 0, alarmSince: null, alarmOn: false,
+  session: { readings: 0, start: null, maxSmoke: null, maxTemp: null, alerts: [], watches: 0 },
+  pendingLead: null,  // yavru alarm verdi, kuralın kırmızısını bekliyoruz
+};
+fetch('../data/yavru.json').then((r) => (r.ok ? r.json() : null)).then((y) => {
+  if (!y?.model) return;
+  cub.model = y.model; cub.year = y;
+}).catch(() => {});
+
+function say(text, mood) {
+  $('#cubText').textContent = text;
+  $('#cub').dataset.mood = mood;
+  cub.lastSaid = performance.now();
+}
+
+function cubUpdate(r, ruleLevel) {
+  const now = performance.now();
+  const s = cub.session;
+  s.readings++; s.start ??= now;
+  if (r.smoke !== null) s.maxSmoke = Math.max(s.maxSmoke ?? 0, r.smoke);
+  if (r.temperature !== null) s.maxTemp = Math.max(s.maxTemp ?? -99, r.temperature);
+  s.durationS = (now - s.start) / 1000;
+  if (!cub.model) return;
+  cub.buf.push(r, now);
+  const f = features(cub.buf);
+  const p = probability(cub.model, f);
+  const pct = Math.round(p * 100);
+  $('#cubBar').style.width = `${pct}%`;
+  $('#cubBar').dataset.hot = String(p >= cub.model.threshold);
+  $('#cubProb').textContent = `yangın olasılığı %${pct}`;
+
+  // Alarm: eşiğin üstünde en az 10 sn (eğitimdeki 2 ölçüm onayı)
+  const above = p >= cub.model.threshold;
+  if (above) cub.alarmSince ??= now; else cub.alarmSince = null;
+  const alarmNow = cub.alarmSince !== null && now - cub.alarmSince >= 10000;
+  if (alarmNow && !cub.alarmOn) {
+    cub.alarmOn = true;
+    const lead = ruleLevel === 'red' ? 0 : null;
+    s.alerts.push({ at: now, leadS: lead });
+    if (lead === null) cub.pendingLead = s.alerts[s.alerts.length - 1];
+    log('Yavru: yangın başlangıcı olabilir!', 'red');
+  }
+  if (!above && cub.alarmOn) cub.alarmOn = false;
+  if (cub.pendingLead && ruleLevel === 'red') {
+    cub.pendingLead.leadS = Math.round((now - cub.pendingLead.at) / 1000);
+    log(`Yavru, kuraldan ${cub.pendingLead.leadS} sn önce uyarmıştı`, 'green');
+    cub.pendingLead = null;
+  }
+  if (cub.pendingLead && now - cub.pendingLead.at > 180000) cub.pendingLead = null;
+
+  const j = judge(cub.model, f, p, ruleLevel);
+  if (j.mood === 'watch' && cub.mood !== 'watch') s.watches++;
+  // Konuşmayı sınırla: ruh hâli değişince hemen, yoksa en fazla 12 sn'de bir
+  if (j.mood !== cub.mood || now - cub.lastSaid > 12000) say(j.text, j.mood);
+  cub.mood = j.mood;
+}
+
+$('#cubSession').addEventListener('click', () => say(sessionSummary(cub.session), 'calm'));
+$('#cubYear').addEventListener('click', () => {
+  const y = cub.year;
+  if (!y) { say('Eğitim bilgilerim yüklenemedi.', 'calm'); return; }
+  say(yearSummary(y), 'calm');
+  const e = y.evaluation, d = y.data;
+  const secs = (v) => (v === null || v === undefined ? '–' : `${Math.round(v)} sn`);
+  const row = (name, m) => {
+    const tr = document.createElement('tr');
+    [name, `${m.detected} / ${m.fires}`, secs(m.median_delay_s), secs(m.p90_delay_s), (m.false_alarms_per_day * 30).toFixed(1).replace('.', ',')]
+      .forEach((v, i) => { const td = document.createElement(i ? 'td' : 'th'); td.textContent = v; tr.append(td); });
+    return tr;
+  };
+  $('#yearRows').replaceChildren(row('Yavru (model)', e.yavru), row('Maketin kuralı', e.kural));
+  $('#yearText').textContent = `Test dönemi ${y.model.test_period[0]} → ${y.model.test_period[1]} (${Math.round(e.yavru.days)} gün). Model bu dönemi eğitimde hiç görmedi.`;
+  const q = d.quarantine.reduce((t, x) => t + x.n, 0);
+  $('#yearData').textContent = `Veri: ${d.rows.toLocaleString('tr-TR')} ölçüm (5 sn'de bir, ${d.period[0]} → ${d.period[1]}), `
+    + `${(d.events.fire ?? 0)} yangın, ${(d.events.nuisance ?? 0)} yanlış alarm kaynağı (yemek dumanı, toz, egzoz), `
+    + `${(d.events.glare ?? 0)} güneş yansıması; ${q.toLocaleString('tr-TR')} hatalı ölçüm karantinaya ayrıldı. `
+    + 'Ortam sıcaklığı ve nem gerçek Manavgat verisi; olaylar simülasyondur. Sonuçlar simülasyonun varsayımlarına bağlıdır.';
+  $('#year').hidden = false;
+  $('#year').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});

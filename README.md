@@ -32,6 +32,22 @@ How to read it:
 - **The "add wind too" row is a leakage check, not a result.** The target label (FFWI ≥ 30) is itself computed from temperature, humidity and wind, so a model that sees all three simply re-learns the formula (AUC 1.00). It is kept on purpose to make that visible.
 - For the same reason the main model predicts a **fire-weather index, not fires**: it measures how much of the index the diorama's two sensors can recover. The next step is to replace the label with real fire detections (NASA FIRMS).
 
+## Simulated sensor data and the "cub" model (synthetic)
+
+The diorama itself only produces a few minutes of test data, so its sensors are **simulated** for a full year as if the diorama stood in Manavgat. This data is **synthetic and labelled as such everywhere**:
+
+- **Real input:** hourly temperature, humidity and fire-weather index from the pipeline above.
+- **Simulated on top (every 5 s, 6.3 million rows, monthly Parquet):** 220 fire starts (more likely in high-risk hours: smoke rises exponentially, temperature rises, humidity drops, the flame sensor sees it later), 777 nuisance sources (cooking smoke, dust, exhaust), sun glare on the flame sensor, sensor spikes, DHT22 dropouts and Wi-Fi gaps. Every event is labelled. Same seed → same data (`pipeline/simulate.py`).
+- **Same engineering as the real pipeline:** bad readings are quarantined with a reason (3,817 rows), features are computed in SQL with time-based window functions (`sql/sim/01_features.sql`).
+- **The cub model** (`pipeline/yavru.py`, logistic regression on smoke level, how fast smoke rises, temperature rise, humidity drop, flame) answers "is a fire starting right now?". Trained on 9 months, tested on the last 3 months it never saw, evaluated **per event** against the diorama's fixed rule:
+
+| Last 91 days (synthetic) | Fires caught | Median time to notice | 90th percentile | False alarms / month |
+|---|---:|---:|---:|---:|
+| Diorama's fixed rule | 46 / 46 | 58 s | 98 s | 7.9 |
+| **Cub model** | **46 / 46** | **15 s** | **28 s** | **7.6** |
+
+These numbers describe the simulation, not the real world: the model learns the patterns the simulator was built with (a fire changes smoke, temperature and humidity together; cooking smoke changes only smoke). They show the method works end to end; the real test is the diorama's own recorded runs. The trained weights run in the browser on the live page (`/canli/`), where the cub comments on live readings, summarises the session and explains its training.
+
 ## Architecture
 
 ```mermaid
@@ -76,9 +92,11 @@ The **Fosberg Fire Weather Index (FFWI)**, used by the US Forest Service, is a 0
 # Data pipeline (Python 3.13)
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt   # every package pinned with hashes (generated from requirements.in)
-python -m pytest -q               # 18 tests, synthetic data, no internet needed
+python -m pytest -q               # 21 tests, synthetic data, no internet needed
 python -m pipeline.run            # download and process
 python -m pipeline.run --offline  # process the raw data already on disk
+python -m pipeline.simulate      # synthetic diorama sensors, 1 year (needs the warehouse)
+python -m pipeline.yavru         # train and evaluate the cub model → web/public/data/yavru.json
 
 # Website (Node 20+)
 cd web

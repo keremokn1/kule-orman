@@ -38,6 +38,38 @@
       <article class="lv-tile" id="tFlame"><span class="lv-micro">ALEV · IR SENSÖR</span><b><span class="v">–</span></b><canvas aria-hidden="true"></canvas><em>Alev = Kırmızı</em></article>
     </section>
 
+    <section class="lv-cub" id="cub" aria-live="polite">
+      <svg class="lv-cub__owl" viewBox="0 0 80 80" aria-hidden="true">
+        <ellipse cx="40" cy="48" rx="24" ry="25" fill="#a98a6b"/>
+        <ellipse cx="40" cy="55" rx="15" ry="15" fill="#e7d5bd"/>
+        <path d="M19 30 L24 16 L32 27 Z M61 30 L56 16 L48 27 Z" fill="#a98a6b"/>
+        <circle cx="31" cy="38" r="10" fill="#f4f1e8"/><circle cx="49" cy="38" r="10" fill="#f4f1e8"/>
+        <circle class="lv-cub__eye" cx="31" cy="38" r="5"/><circle class="lv-cub__eye" cx="49" cy="38" r="5"/>
+        <path d="M37 45 L40 50 L43 45 Z" fill="#f2b48c"/>
+        <path d="M30 72 Q40 76 50 72" stroke="#6b5640" stroke-width="3" fill="none" stroke-linecap="round"/>
+      </svg>
+      <div class="lv-cub__body">
+        <span class="lv-micro">YAVRU BAYKUŞ · BİLGE'NİN YAVRUSU</span>
+        <p id="cubText">Veri bekliyorum…</p>
+        <div class="lv-cub__meter" aria-label="Yangın olasılığı"><i id="cubBar"></i><span id="cubProb">–</span></div>
+        <div class="lv-cub__actions">
+          <button class="lv-btn" id="cubSession" type="button">Bu oturumu özetle</button>
+          <button class="lv-btn" id="cubYear" type="button">Eğitimimi anlat</button>
+        </div>
+        <small>Sentetik (simüle edilmiş) maket verisiyle eğitildi; gerçek maket testleriyle doğrulanacak.</small>
+      </div>
+    </section>
+
+    <section class="lv-year" id="year" hidden>
+      <h2>Yavrunun eğitimi <span class="lv-badge">SİMÜLASYON VERİSİ</span></h2>
+      <p id="yearText"></p>
+      <div class="lv-scroll"><table class="lv-table">
+        <thead><tr><th></th><th>Yakalanan yangın</th><th>Ortanca fark etme süresi</th><th>%90 fark etme süresi</th><th>Boşa alarm / ay</th></tr></thead>
+        <tbody id="yearRows"></tbody>
+      </table></div>
+      <p class="lv-note" id="yearData"></p>
+    </section>
+
     <section class="lv-log">
       <h2>Olay kaydı</h2>
       <ol id="log"></ol>

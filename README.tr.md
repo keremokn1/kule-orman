@@ -72,6 +72,22 @@ Nasıl okunmalı:
 - **"Rüzgâr da eklenirse" satırı bir sonuç değil, sızıntı kontrolü.** Hedef etiket (FFWI ≥ 30) zaten sıcaklık, nem ve rüzgârdan hesaplanıyor. Model üçünü birden görünce riski değil formülü öğreniyor (AUC 1,00). Bunu görünür kılmak için tabloda bilerek duruyor.
 - Aynı sebeple asıl model de **yangını değil, yangın hava indeksini** tahmin ediyor: maketin iki sensörünün bu indeksi ne kadar yakalayabildiğini ölçüyor. Sonraki adım, etiketi gerçek yangın kayıtlarıyla (NASA FIRMS) değiştirmek.
 
+## Simüle edilmiş sensör verisi ve "yavru" model (sentetik)
+
+Maketin kendisi yalnızca birkaç dakikalık test verisi üretiyor. Bu yüzden maket bir yıl boyunca Manavgat'ta sahada duruyormuş gibi sensörleri **simüle edildi**. Bu veri **sentetiktir ve her yerde öyle etiketlenmiştir**:
+
+- **Gerçek girdi:** yukarıdaki veri hattından saatlik sıcaklık, nem ve yangın hava indeksi.
+- **Üstüne simüle edilenler (5 sn'de bir, 6,3 milyon satır, aylık Parquet):** 220 yangın başlangıcı (riskli saatlerde daha olası: duman üstel yükselir, sıcaklık artar, nem düşer, alev sensörü bir süre sonra görür), 777 yanlış alarm kaynağı (yemek dumanı, toz, egzoz), alev sensörüne güneş yansıması, sensör sıçramaları, DHT22 okuma hataları ve Wi-Fi kopmaları. Her olay etiketli. Aynı tohum → aynı veri (`pipeline/simulate.py`).
+- **Gerçek hatla aynı mühendislik:** hatalı ölçümler nedeniyle karantinaya alınır (3.817 satır), özellikler SQL'de zaman tabanlı pencere fonksiyonlarıyla hesaplanır (`sql/sim/01_features.sql`).
+- **Yavru model** (`pipeline/yavru.py`; duman seviyesi, dumanın artış hızı, sıcaklık artışı, nem düşüşü ve alev üzerinde lojistik regresyon) "şu an yangın başlıyor mu?" sorusunu cevaplar. 9 ayla eğitildi, hiç görmediği son 3 ayda **olay bazında** maketin sabit kuralıyla karşılaştırıldı:
+
+| Son 91 gün (sentetik) | Yakalanan yangın | Ortanca fark etme süresi | %90 | Boşa alarm / ay |
+|---|---:|---:|---:|---:|
+| Maketin sabit kuralı | 46 / 46 | 58 sn | 98 sn | 7,9 |
+| **Yavru model** | **46 / 46** | **15 sn** | **28 sn** | **7,6** |
+
+Bu rakamlar gerçek dünyayı değil simülasyonu anlatır: model, simülatörün kurulduğu örüntüleri öğrenir (yangın dumanı, sıcaklığı ve nemi birlikte değiştirir; yemek dumanı yalnızca dumanı). Yöntemin uçtan uca çalıştığını gösterir; asıl sınav maketin kendi kayıtlı testleridir. Eğitilen ağırlıklar canlı sayfada (`/canli/`) tarayıcıda çalışır: yavru canlı ölçümleri yorumlar, oturumu özetler ve eğitimini anlatır.
+
 ## Çalıştırma
 
 ```bash
@@ -81,6 +97,8 @@ pip install -r requirements.txt   # tüm paketler hash ile kilitli (requirements
 python -m pytest -q            # testler (sentetik veriyle, internet gerekmez)
 python -m pipeline.run         # veriyi indir ve işle
 python -m pipeline.run --offline   # indirme yapmadan, diskteki ham veriyle
+python -m pipeline.simulate        # sentetik maket sensörleri, 1 yıl (önce veri ambarı gerekir)
+python -m pipeline.yavru           # yavru modeli eğit ve değerlendir → web/public/data/yavru.json
 
 # Site (Node 20+)
 cd web

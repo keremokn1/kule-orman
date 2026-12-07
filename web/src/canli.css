@@ -66,3 +66,33 @@ a{color:inherit}
   .lv-actions{margin-left:0}
   .lv-tile b{font-size:38px}
 }
+
+/* Yavru baykuş */
+.lv-cub{grid-column:2;display:flex;gap:18px;align-items:flex-start;padding:18px 20px;border:1px solid var(--line);border-radius:14px;background:#0b1713cc}
+.lv-cub__owl{width:76px;flex:none;transition:transform .3s}
+.lv-cub__eye{fill:#1a1410;transition:fill .3s}
+.lv-cub[data-mood="watch"] .lv-cub__eye{fill:#b98a12}
+.lv-cub[data-mood="fire"] .lv-cub__owl{animation:cubHop .5s ease-in-out infinite alternate}
+.lv-cub[data-mood="fire"] .lv-cub__eye{fill:var(--red)}
+.lv-cub[data-mood="fire"]{border-color:var(--red)}
+@keyframes cubHop{to{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){.lv-cub[data-mood="fire"] .lv-cub__owl{animation:none}}
+.lv-cub__body{flex:1;display:flex;flex-direction:column;gap:8px}
+.lv-cub__body p{margin:0;font-size:18px;line-height:1.45}
+.lv-cub__body small{font:11px var(--mono);color:var(--muted)}
+.lv-cub__meter{position:relative;height:18px;border-radius:99px;background:#f4f1e812;overflow:hidden}
+.lv-cub__meter i{position:absolute;inset:0 auto 0 0;width:0;background:var(--green);transition:width .4s,background .4s}
+.lv-cub__meter i[data-hot="true"]{background:var(--red)}
+.lv-cub__meter span{position:relative;display:block;padding:0 10px;font:11px/18px var(--mono)}
+.lv-cub__actions{display:flex;gap:8px;flex-wrap:wrap}
+.lv-year{grid-column:1 / -1;padding:18px 20px;border:1px solid #f2b48c55;border-radius:14px;background:#0b1713cc}
+.lv-year h2{margin:0 0 8px;font:24px var(--serif);font-weight:400}
+.lv-badge{margin-left:8px;padding:3px 8px;border-radius:99px;background:#f2b48c22;color:var(--peach);font:10px var(--mono);letter-spacing:.1em;vertical-align:middle}
+.lv-scroll{overflow-x:auto}
+.lv-table{width:100%;border-collapse:collapse;margin:10px 0;font-size:15px}
+.lv-table th,.lv-table td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left}
+.lv-table thead th{font:11px var(--mono);color:var(--muted);font-weight:400}
+.lv-note{margin:0;font:12px/1.6 var(--mono);color:var(--muted)}
+.lv-main{grid-template-rows:auto auto 1fr}
+.lv-level{grid-row:1 / span 3}
+@media(max-width:900px){.lv-cub,.lv-year{grid-column:auto}.lv-level{grid-row:auto}}

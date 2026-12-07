@@ -14,6 +14,13 @@ ESP32 tabanlı bir orman yangını erken uyarı maketi ile, aynı mantığı **g
   <a href="https://keremokn1.github.io/kule-orman/"><img src="media/demo.gif" alt="Sitede kaydırdıkça maketin içinde ilerleyen yolculuk: orman girişi, sensör sahası, nehir, mağaradaki ESP32, simülatör ve testler" width="560"></a>
 </p>
 
+## Maket: donanım ve gerçek veri akışı
+
+- **ESP32** · **DHT22** (sıcaklık, nem) · **2 × MQ-2** (bölge 1 ve 2 duman, ham ADC 0–4095) · **2 × kızılötesi alev sensörü** (sol, sağ; ham değer 2500'ün altı = alev) · yeşil, mavi, kırmızı LED · buzzer (siren).
+- Sensörler 0,5 sn'de bir okunur; karar maketin kendisinde verilir: **YANGIN** (alev), **YÜKSEK RİSK** (duman > 1200, sıcaklık > 40 °C ya da risk skoru > 50), **GÜVENLİ**. Kod: `firmware/kule_esp32/kule_esp32.ino` (Wi-Fi şifresi ve cihaz anahtarı `secrets.h`'de, GitHub'a gitmez).
+- Ölçümler 2 sn'de bir **MQTT** ile **ThingsBoard**'a gider. Site ThingsBoard'dan herkese açık, **yalnızca okuma** izniyle okur: canlı panel (`/canli/`) son değerleri ve **gerçek geçmiş grafikleri** gösterir, CSV indirilebilir. Siteden makete hiçbir komut gönderilmez.
+- Sitede üç tür içerik ayrı tutulur: **gerçek sensör verisi** (canlı panel, test kayıtları), **gerçek hava verisi** (veri hattı, Open-Meteo) ve **örnek simülasyon / konsept** (`/simulasyon/` sayfası ve yavru model). Her biri sayfada etiketlidir.
+
 ## Mimari
 
 ```mermaid
@@ -51,42 +58,41 @@ Maketteki DHT22 yalnızca sıcaklık ve nem ölçer, rüzgâr ölçmez. Model ş
 
 - **Hedef:** o saatin FFWI değeri ≥ 30 mu?
 - **Değerlendirme:** zamana göre bölünür. 2019–2024 ile eğitilir, 2025'ten bugüne hiç görmediği verilerle test edilir.
-- **Karşılaştırma:** maketteki sabit eşik kuralı (≥ 35 °C veya nem < %25) ve rüzgâr sensörü eklenmiş bir model.
+- **Karşılaştırma:** maketin kodundaki kuralın hava kısmı (sıcaklık > 40 °C ya da risk skoru > 50; duman temiz havada sayılır) ve rüzgâr sensörü eklenmiş bir model.
 - Katsayılar JSON'a yazılır ve sitede tarayıcı içinde çalıştırılır. Simülatörde kaydırıcıları oynatınca model olasılığı canlı hesaplanır.
 
 ## Sonuçlar
 
-6 Aralık 2026 itibarıyla. Model her çalıştırmada yeniden eğitilir, güncel rakamlar sitenin "Gerçek veri" bölümünde ve `web/public/data/summary.json` içinde.
+7 Aralık 2026 itibarıyla. Model her çalıştırmada yeniden eğitilir, güncel rakamlar sitenin "Gerçek veri" bölümünde ve `web/public/data/summary.json` içinde.
 
-Test dönemi: 1 Ocak 2025 – 6 Aralık 2026 (16.911 saat, model bu dönemi hiç görmedi). Bu dönemde saatlerin yalnızca **%1,8**'i yüksek riskli.
+Test dönemi: 1 Ocak 2025 – 7 Aralık 2026 (16.942 saat, model bu dönemi hiç görmedi). Bu dönemde saatlerin yalnızca **%1,8**'i yüksek riskli.
 
 | Yöntem | Girdiler | AUC | Kesinlik | Duyarlılık | F1 |
 |---|---|---:|---:|---:|---:|
-| Maketin sabit kuralı | sıcaklık ≥ 35 °C veya nem < %25 | – | 0,20 | 0,45 | 0,28 |
+| Maketin kuralı (hava kısmı) | sıcaklık > 40 °C ya da risk skoru > 50 | – | 0,32 | 0,03 | 0,06 |
 | **Model (lojistik regresyon)** | sıcaklık, nem, saat, mevsim | **0,95** | **0,23** | **0,58** | **0,33** |
 | Kontrol: rüzgâr da eklenirse (etiket sızıntısı) | + rüzgâr | 1,00 | 0,92 | 1,00 | 0,96 |
 
 Nasıl okunmalı:
-- Aynı sensörlerle model, maketin kuralından **F1'de %20 daha iyi** (0,28 → 0,33) ve yüksek riskli saatlerin daha büyük kısmını yakalıyor (duyarlılık 0,45 → 0,58).
+- Maketin kuralı yangını **algılamak** için kurulmuş (alev, duman); hava riskini işaretlemek için değil. O yüzden yüksek riskli saatlerin yalnızca %3'ünü işaretliyor. Aynı iki sensörle (sıcaklık, nem) saat ve mevsimi de kullanan model %58'ini yakalıyor. Bu, maketin alarmının yerine değil yanına eklenebilecek bir "bugün hava ne kadar riskli" göstergesi.
 - Kesinliğin düşük görünmesinin sebebi pozitif sınıfın çok seyrek olması (%1,8). AUC 0,95, modelin riskli ve risksiz saatleri sıralamada iyi ayırdığını gösteriyor.
 - **"Rüzgâr da eklenirse" satırı bir sonuç değil, sızıntı kontrolü.** Hedef etiket (FFWI ≥ 30) zaten sıcaklık, nem ve rüzgârdan hesaplanıyor. Model üçünü birden görünce riski değil formülü öğreniyor (AUC 1,00). Bunu görünür kılmak için tabloda bilerek duruyor.
 - Aynı sebeple asıl model de **yangını değil, yangın hava indeksini** tahmin ediyor: maketin iki sensörünün bu indeksi ne kadar yakalayabildiğini ölçüyor. Sonraki adım, etiketi gerçek yangın kayıtlarıyla (NASA FIRMS) değiştirmek.
 
-## Simüle edilmiş sensör verisi ve "yavru" model (sentetik)
+## Örnek simülasyon / konsept: sentetik sensör verisi ve "yavru" model
 
-Maketin kendisi yalnızca birkaç dakikalık test verisi üretiyor. Bu yüzden maket bir yıl boyunca Manavgat'ta sahada duruyormuş gibi sensörleri **simüle edildi**. Bu veri **sentetiktir ve her yerde öyle etiketlenmiştir**:
+> **Bu bölümdeki veri gerçek ölçüm değildir.** Sitede de her yerde "ÖRNEK SİMÜLASYON / KONSEPT" diye etiketlidir. Gerçek ölçümler ThingsBoard'dadır ve canlı sayfada (`/canli/`) grafik olarak gösterilir.
 
-- **Gerçek girdi:** yukarıdaki veri hattından saatlik sıcaklık, nem ve yangın hava indeksi.
-- **Üstüne simüle edilenler (5 sn'de bir, 6,3 milyon satır, aylık Parquet):** 220 yangın başlangıcı (riskli saatlerde daha olası: duman üstel yükselir, sıcaklık artar, nem düşer, alev sensörü bir süre sonra görür), 777 yanlış alarm kaynağı (yemek dumanı, toz, egzoz), alev sensörüne güneş yansıması, sensör sıçramaları, DHT22 okuma hataları ve Wi-Fi kopmaları. Her olay etiketli. Aynı tohum → aynı veri (`pipeline/simulate.py`).
-- **Gerçek hatla aynı mühendislik:** hatalı ölçümler nedeniyle karantinaya alınır (3.817 satır), özellikler SQL'de zaman tabanlı pencere fonksiyonlarıyla hesaplanır (`sql/sim/01_features.sql`).
-- **Yavru model** (`pipeline/yavru.py`; duman seviyesi, dumanın artış hızı, sıcaklık artışı, nem düşüşü ve alev üzerinde lojistik regresyon) "şu an yangın başlıyor mu?" sorusunu cevaplar. 9 ayla eğitildi, hiç görmediği son 3 ayda **olay bazında** maketin sabit kuralıyla karşılaştırıldı:
+Maketin gerçek kayıtları birkaç test oturumundan ibaret (4 oturum, 1.463 ölçüm). Büyük veri yöntemlerini denemek için maketin bir yıl Manavgat'ta sahada durduğu **simüle edildi**:
 
-| Son 91 gün (sentetik) | Yakalanan yangın | Ortanca fark etme süresi | %90 | Boşa alarm / ay |
-|---|---:|---:|---:|---:|
-| Maketin sabit kuralı | 46 / 46 | 58 sn | 98 sn | 7,9 |
-| **Yavru model** | **46 / 46** | **15 sn** | **28 sn** | **7,6** |
+- **Gerçek girdiler:** yukarıdaki veri hattından saatlik sıcaklık, nem ve yangın hava indeksi; sensör ölçekleri de gerçek maketten (MQ-2 ham değeri temiz havada ~200–600, alev sensörü alev yokken 4095).
+- **Simüle edilenler (5 sn'de bir, 6.300.460 satır, aylık Parquet):** 220 yangın başlangıcı, 705 yanlış alarm kaynağı (yemek dumanı, toz, egzoz), 2.206 nem dalgalanması, güneş yansıması, sensör sıçramaları, DHT22 hataları ve Wi-Fi kopmaları. Her satıra maketin kodundaki karar kuralı uygulanır (`status`, `risk_score`). Aynı tohum → aynı veri (`pipeline/simulate.py`).
+- **Gerçek hatla aynı mühendislik:** hatalı ölçümler nedeniyle karantinaya alınır (3.966 satır), özellikler SQL'de zaman tabanlı pencere fonksiyonlarıyla hesaplanır (`sql/sim/01_features.sql`).
+- **Yavru model** (`pipeline/yavru.py`): dumanın kendi tabanına göre yüksekliği ve kalıcılığı, artış hızı, sıcaklık artışı, nem düşüşü ve alev üzerinde lojistik regresyon. **Alarm vermez, alarmı maket verir** (alev sensörü 0,5 sn'de bir okunur). Yavru canlı sayfada gördüğü örüntüyü yorumlar.
 
-Bu rakamlar gerçek dünyayı değil simülasyonu anlatır: model, simülatörün kurulduğu örüntüleri öğrenir (yangın dumanı, sıcaklığı ve nemi birlikte değiştirir; yemek dumanı yalnızca dumanı). Yöntemin uçtan uca çalıştığını gösterir; asıl sınav maketin kendi kayıtlı testleridir. Eğitilen ağırlıklar canlı sayfada (`/canli/`) tarayıcıda çalışır: yavru canlı ölçümleri yorumlar, oturumu özetler ve eğitimini anlatır.
+Simülasyonun hiç görmediği son 91 gününde 45 simüle yangının 45 tanesini fark etti, yangın yokken 0 kez "yangın" dedi. Bu sayılar yalnızca simülasyonun kendi varsayımlarını ölçer; maketle hız karşılaştırması **yapılmaz**.
+
+**Gerçek veride sınav:** canlı sayfadaki "Eğitimimi ve gerçek veride sınavımı anlat" düğmesi, yavruyu ThingsBoard'daki bütün gerçek kayıtların üzerinden tarayıcıda geçirir ve maketin kendi kararıyla karşılaştırır. 7 Aralık itibarıyla: maket 27 kez alev gördü ve YANGIN dedi; bu kısa alev testlerinde kalıcı duman ve ısınma olmadığı için yavru hiçbirinde "yangın başlangıcı" demedi, maketin GÜVENLİ dediği anlarda da boşa "yangın" demedi. İlk sürüm gerçek veride nem dalgalanmalarında boşa alarm veriyordu; simülasyona gerçek maketteki gibi nem dalgalanmaları eklenip yeniden eğitildi. Gerçek veri simülasyonun eksiğini böyle gösterdi.
 
 ## Çalıştırma
 
@@ -120,7 +126,7 @@ sql/             dönüşümler: çekirdek tablolar ve analiz tabloları
 tests/           pytest testleri + sentetik test verisi üretici
 data/raw/        ham veri (ay ay JSON, depoda saklanır)
 web/             site (Vite): maket yolculuğu, simülatör, veri bölümü, Bilge
-firmware/        ESP32 referans kodu
+firmware/        maketin gerçek ESP32 kodu (sırlar secrets.h içinde)
 ```
 
 ## Sınırlamalar

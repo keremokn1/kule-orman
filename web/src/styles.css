@@ -125,3 +125,4 @@ body{background:transparent}
 .live-cta a{padding:9px 16px;border:1px solid #e5484d99;border-radius:99px;color:#ffd6d6;text-decoration:none}
 .live-cta a:hover{background:#e5484d22}
 @media(max-width:620px){.live-cta{margin:16px 0 0}}
+.led-row span[data-led=yellow].is-on i{background:#3b82f6;box-shadow:0 0 8px #3b82f6}.section-intro a{color:var(--peach)}

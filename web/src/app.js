@@ -113,7 +113,7 @@ $$('img[data-hide-on-error]').forEach(img => {
 // The background canvas shows the scroll-driven diorama journey (see scene.js).
 initScene($('#scene'));
 
-// Sensor simulation, with the stated example thresholds.
+// Maketin karar kuralı (firmware/kule_esp32 ile birebir aynı; canli-parse.js'deki eşikler).
 const temp = $('#tempRange'), humidity = $('#humidityRange'), smoke = $('#smokeRange'), flame = $('#flameToggle');
 let priorLevel = null; let toastTimer;
 const levelImage = $('#levelImage');
@@ -124,15 +124,27 @@ function showLevelImage(code) {
   levelImage.onerror = () => { levelImage.hidden = true; };
   levelImage.src = `./img/${files[code]}.webp`;
 }
+// Arduino map(): tam sayı aritmetiği
+const amap = (x, a, b, c, d) => Math.trunc(((x - a) * (d - c)) / (b - a)) + c;
+const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
+function firmwareRisk(smoke, t, h, flame) {
+  if (flame) return 95;
+  const smokeScore = amap(clamp(smoke, 300, 3500), 300, 3500, 0, 100);
+  const dryScore = amap(clamp(Math.trunc(h), 15, 80), 80, 15, 0, 100);
+  const tempScore = amap(clamp(Math.trunc(t), 20, 50), 20, 50, 0, 100);
+  return Math.trunc(smokeScore * 0.4 + dryScore * 0.3 + tempScore * 0.3);
+}
 function updateSimulation(allowToast = true) {
   const t = +temp.value, h = +humidity.value, s = +smoke.value, f = flame.checked;
-  $('#tempValue').value = `${t} °C`; $('#humidityValue').value = `${h} %`; $('#smokeValue').value = `${s} ppm`;
-  const level = f || s > 800 || t > 45 ? 'red' : t >= 35 || s >= 300 || h < 25 ? 'yellow' : 'green';
-  const names = { green: 'Normal', yellow: 'Dikkat', red: 'Alarm' };
+  $('#tempValue').value = `${t} °C`; $('#humidityValue').value = `${h} %`; $('#smokeValue').value = `${s} / 4095`;
+  const risk = firmwareRisk(s, t, h, f);
+  const level = f ? 'red' : s > 1200 || t > 40 || risk > 50 ? 'yellow' : 'green';
+  const names = { green: 'Güvenli', yellow: 'Yüksek risk', red: 'Yangın' };
+  const why = s > 1200 ? `duman ${s} > 1200` : t > 40 ? `sıcaklık ${t} °C > 40` : `risk skoru ${risk} > 50`;
   const messages = {
-    green: 'Orman koşulları olağan aralıkta. İzleme sürüyor.',
-    yellow: 'Bir veya daha fazla değer dikkat eşiğinde. Kısa uyarı devrede.',
-    red: f ? 'Alev algılandı. Kırmızı LED ve Wi-Fi alarmı etkin.' : 'Kritik eşik aşıldı. Kırmızı LED ve Wi-Fi alarmı etkin.'
+    green: `Değerler eşiklerin altında (risk skoru ${risk}/100). Yeşil LED yanıyor.`,
+    yellow: `Yüksek risk: ${why}. Mavi LED yanıyor, ThingsBoard'a bildiriliyor.`,
+    red: 'Alev algılandı. Kırmızı LED ve siren çalışıyor, ThingsBoard\'a bildiriliyor.'
   };
   const panel = $('#simReadout'); panel.dataset.level = level; $('#simulator').dataset.level = level;
   $('#levelName').textContent = names[level]; $('#levelMessage').textContent = messages[level];

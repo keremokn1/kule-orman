@@ -5,12 +5,14 @@ import '@fontsource/dm-sans/600.css';
 import '@fontsource/dm-mono/400.css';
 import '@fontsource/instrument-serif/400.css';
 import '@fontsource/instrument-serif/400-italic.css';
-import { parseLine, assess, lineSplitter } from './canli-parse.js';
-import { createBuffer, features, probability, judge, sessionSummary, yearSummary } from './yavru.js';
+import { parseLine, assess, lineSplitter, fromTelemetry, fromObject } from './canli-parse.js';
+import { createHistory } from './canli-history.js';
+import { TB, tbToken as tbLogin, tbTimeseries } from './tb-client.js';
+import { createBuffer, features, probability, judge, sessionSummary, yearSummary, evaluateReal } from './yavru.js';
 
 const $ = (s) => document.querySelector(s);
 const LEVEL_TEXT = { green: 'NORMAL', yellow: 'DİKKAT', red: 'ALARM' };
-const LEVEL_LED = { green: 'Yeşil LED yanıyor', yellow: 'Sarı LED · kısa bip', red: 'Kırmızı LED · sürekli buzzer' };
+const LEVEL_LED = { green: 'Kulede yeşil LED · GÜVENLİ', yellow: 'Kulede mavi LED · YÜKSEK RİSK', red: 'Kulede kırmızı LED + siren · YANGIN' };
 const HISTORY = 90;  // her karo son 90 ölçümü çizer
 
 const state = { source: null, port: null, reader: null, last: 0, level: null, flame: null, demoTimer: null };
@@ -55,19 +57,31 @@ function spark(id, value, max, color) {
   g.stroke();
 }
 
+function setSub(id, text) {
+  const t = document.getElementById(id);
+  let el = t.querySelector('.sub');
+  if (!el) { el = document.createElement('span'); el.className = 'sub'; t.querySelector('b').after(el); }
+  el.textContent = text;
+}
+
 function setTile(id, text, level) {
   const t = document.getElementById(id);
   t.querySelector('.v').textContent = text;
   t.dataset.level = level || '';
 }
 
+const SRC_BADGE = { tb: ['GERÇEK SENSÖR · THINGSBOARD', 'real'], usb: ['GERÇEK SENSÖR · USB', 'real'], demo: ['DENEME VERİSİ · SİMÜLASYON', 'sim'] };
+
 function show(r) {
+  const b = $('#srcBadge'), src = SRC_BADGE[state.source];
+  b.hidden = !src;
+  if (src) { b.textContent = src[0]; b.dataset.kind = src[1]; }
   state.last = performance.now();
   const a = assess(r);
   const col = { green: '#3dbe6b', yellow: '#f2c14e', red: '#e5484d' };
 
   if (r.temperature !== null) {
-    setTile('tTemp', r.temperature.toFixed(1).replace('.', ','), r.temperature > 45 ? 'red' : r.temperature >= 35 ? 'yellow' : 'green');
+    setTile('tTemp', r.temperature.toFixed(1).replace('.', ','), r.temperature > 40 ? 'yellow' : 'green');
     spark('tTemp', r.temperature, 60, '#f2b48c');
   }
   if (r.humidity !== null) {
@@ -75,11 +89,13 @@ function show(r) {
     spark('tHum', r.humidity, 100, '#8bbbc0');
   }
   if (r.smoke !== null) {
-    setTile('tSmoke', Math.round(r.smoke), r.smoke > 800 ? 'red' : r.smoke >= 300 ? 'yellow' : 'green');
+    setTile('tSmoke', Math.round(r.smoke), r.smoke > 1200 ? 'yellow' : 'green');
+    setSub('tSmoke', r.smoke1 !== null && r.smoke1 !== undefined ? `Bölge 1: ${r.smoke1} · Bölge 2: ${r.smoke2 ?? '–'}` : '');
     spark('tSmoke', r.smoke, Math.max(1000, ...series.tSmoke.map((v) => v || 0)), '#dce3dd');
   }
   if (r.flame !== null) {
     setTile('tFlame', r.flame ? 'VAR' : 'YOK', r.flame ? 'red' : 'green');
+    setSub('tFlame', r.flameL !== null && r.flameL !== undefined ? `Sol: ${r.flameL} · Sağ: ${r.flameR ?? '–'}${r.flame && r.sector && r.sector !== 'YOK' ? ' · ' + (r.sector === 'SAG' ? 'SAĞ' : r.sector) + ' SEKTÖR' : ''}` : '');
     spark('tFlame', r.flame ? 1 : 0, 1, '#e5484d');
     if (state.flame !== null && r.flame !== state.flame) log(r.flame ? 'Alev algılandı' : 'Alev kayboldu', r.flame ? 'red' : '');
     state.flame = r.flame;
@@ -88,7 +104,7 @@ function show(r) {
   document.body.dataset.level = a.level;
   $('#levelName').textContent = LEVEL_TEXT[a.level];
   $('#levelReason').textContent = a.reasons.length ? a.reasons.join(' · ') : 'Tüm değerler eşiklerin altında.';
-  $('#levelSource').textContent = `${LEVEL_LED[a.level]}${a.fromDevice ? ' · seviyeyi maket belirledi' : ' · seviye eşiklerden hesaplandı'}`;
+  $('#levelSource').textContent = `${LEVEL_LED[a.level]}${a.fromDevice ? ' · seviyeyi maket belirledi' : ' · seviye eşiklerden hesaplandı'}${r.risk !== null && r.risk !== undefined ? ` · risk skoru ${r.risk}/100` : ''}${r.sirenActive ? ' · SİREN ÇALIYOR' : ''}`;
   $('#levelBox').style.setProperty('--c', col[a.level]);
 
   cubUpdate(r, a.level);
@@ -106,8 +122,9 @@ setInterval(() => {
   if (!state.last) return;
   const s = (performance.now() - state.last) / 1000;
   $('#lastSeen').textContent = `Son veri ${s < 1 ? 'az önce' : s.toFixed(0) + ' sn önce'}`;
-  if (state.source && s > 5) setStatus('Veri gelmiyor: kabloyu ve maketi kontrol edin', 'warn');
-  else if (state.source === 'usb') setStatus('Maket bağlı · canlı', 'ok');
+  if (state.source && s > (state.source === 'tb' ? 10 : 5)) setStatus(state.source === 'tb' ? 'ThingsBoard\'dan veri gelmiyor: maket açık ve Wi-Fi\'ye bağlı mı?' : 'Veri gelmiyor: kabloyu ve maketi kontrol edin', 'warn');
+  else if (state.source === 'usb') setStatus('Maket USB ile bağlı · canlı', 'ok');
+  else if (state.source === 'tb') setStatus('ThingsBoard · canlı', 'ok');
 }, 500);
 
 // ---------- sesli alarm (maketteki buzzer gibi: kırmızıda 1 sn açık / 1 sn kapalı) ----------
@@ -213,7 +230,7 @@ if (navigator.serial) {
 
 // ---------- deneme verisi (maket yokken paneli göstermek için; açıkça etiketli) ----------
 function startDemo() {
-  if (state.source === 'usb') return;
+  if (state.source === 'usb' || state.source === 'tb') return;
   stopDemo();
   state.source = 'demo';
   $('#demoBanner').hidden = false;
@@ -239,7 +256,9 @@ function startDemo() {
       const s = (ph - 60) * 2;
       smoke += 1300 * Math.exp(-s / 25); temp += 8 * Math.exp(-s / 40); hum -= 8 * Math.exp(-s / 40);
     }
-    show({ temperature: temp, humidity: hum, smoke, flame, deviceLevel: null });
+    const s1 = Math.round(smoke * 1.6 + 120), s2 = Math.round(smoke * 1.2 + 80);  // maketin ham ADC ölçeğine yakın
+    show({ temperature: temp, humidity: hum, smoke: Math.max(s1, s2), smoke1: s1, smoke2: s2, flame,
+      flameL: flame ? 180 : 4095, flameR: 4095, sector: flame ? 'SOL' : 'YOK', risk: null, deviceLevel: null });
   };
   tick();
   state.demoTimer = setInterval(tick, 2000);
@@ -268,11 +287,11 @@ if (!document.documentElement.requestFullscreen) $('#full').hidden = true;
 $('#unsupportedClose')?.addEventListener('click', () => { $('#unsupported').hidden = true; });
 
 
-// ---------- Yavru baykuş ----------
+// ---------- Yavru baykuş (ÖRNEK SİMÜLASYON / KONSEPT) ----------
+// Yavru alarm vermez: alarmı maket verir. Yavru, sentetik veriyle öğrendiği örüntüye göre yorum yapar.
 const cub = {
   model: null, year: null, buf: createBuffer(), mood: null, lastSaid: 0, alarmSince: null, alarmOn: false,
-  session: { readings: 0, start: null, maxSmoke: null, maxTemp: null, alerts: [], watches: 0 },
-  pendingLead: null,  // yavru alarm verdi, kuralın kırmızısını bekliyoruz
+  session: { readings: 0, start: null, maxSmoke: null, maxTemp: null, alerts: [], watches: 0, makerRed: 0 }, lastMaker: null,
 };
 fetch('../data/yavru.json').then((r) => (r.ok ? r.json() : null)).then((y) => {
   if (!y?.model) return;
@@ -285,42 +304,35 @@ function say(text, mood) {
   cub.lastSaid = performance.now();
 }
 
-function cubUpdate(r, ruleLevel) {
+function cubUpdate(r, makerLevel) {
   const now = performance.now();
   const s = cub.session;
   s.readings++; s.start ??= now;
   if (r.smoke !== null) s.maxSmoke = Math.max(s.maxSmoke ?? 0, r.smoke);
   if (r.temperature !== null) s.maxTemp = Math.max(s.maxTemp ?? -99, r.temperature);
+  if (makerLevel === 'red' && cub.lastMaker !== 'red') s.makerRed++;
+  cub.lastMaker = makerLevel;
   s.durationS = (now - s.start) / 1000;
   if (!cub.model) return;
-  cub.buf.push(r, now);
+  cub.buf.push(r, Date.now());
   const f = features(cub.buf);
   const p = probability(cub.model, f);
   const pct = Math.round(p * 100);
   $('#cubBar').style.width = `${pct}%`;
   $('#cubBar').dataset.hot = String(p >= cub.model.threshold);
-  $('#cubProb').textContent = `yangın olasılığı %${pct}`;
+  $('#cubProb').textContent = `modelin yangın başlangıcı olasılığı %${pct}`;
 
-  // Alarm: eşiğin üstünde en az 10 sn (eğitimdeki 2 ölçüm onayı)
+  // "Yangın başlangıcı" yorumu: eşiğin üstünde en az 10 sn (eğitimdeki 2 ölçüm onayı)
   const above = p >= cub.model.threshold;
   if (above) cub.alarmSince ??= now; else cub.alarmSince = null;
-  const alarmNow = cub.alarmSince !== null && now - cub.alarmSince >= 10000;
-  if (alarmNow && !cub.alarmOn) {
+  if (cub.alarmSince !== null && now - cub.alarmSince >= 10000 && !cub.alarmOn) {
     cub.alarmOn = true;
-    const lead = ruleLevel === 'red' ? 0 : null;
-    s.alerts.push({ at: now, leadS: lead });
-    if (lead === null) cub.pendingLead = s.alerts[s.alerts.length - 1];
-    log('Yavru: yangın başlangıcı olabilir!', 'red');
+    s.alerts.push({ at: now });
+    log('Yavru (konsept): yangın başlangıcına benziyor', makerLevel === 'red' ? 'red' : 'yellow');
   }
   if (!above && cub.alarmOn) cub.alarmOn = false;
-  if (cub.pendingLead && ruleLevel === 'red') {
-    cub.pendingLead.leadS = Math.round((now - cub.pendingLead.at) / 1000);
-    log(`Yavru, kuraldan ${cub.pendingLead.leadS} sn önce uyarmıştı`, 'green');
-    cub.pendingLead = null;
-  }
-  if (cub.pendingLead && now - cub.pendingLead.at > 180000) cub.pendingLead = null;
 
-  const j = judge(cub.model, f, p, ruleLevel);
+  const j = judge(cub.model, f, p, makerLevel);
   if (j.mood === 'watch' && cub.mood !== 'watch') s.watches++;
   // Konuşmayı sınırla: ruh hâli değişince hemen, yoksa en fazla 12 sn'de bir
   if (j.mood !== cub.mood || now - cub.lastSaid > 12000) say(j.text, j.mood);
@@ -332,21 +344,107 @@ $('#cubYear').addEventListener('click', () => {
   const y = cub.year;
   if (!y) { say('Eğitim bilgilerim yüklenemedi.', 'calm'); return; }
   say(yearSummary(y), 'calm');
-  const e = y.evaluation, d = y.data;
-  const secs = (v) => (v === null || v === undefined ? '–' : `${Math.round(v)} sn`);
-  const row = (name, m) => {
-    const tr = document.createElement('tr');
-    [name, `${m.detected} / ${m.fires}`, secs(m.median_delay_s), secs(m.p90_delay_s), (m.false_alarms_per_day * 30).toFixed(1).replace('.', ',')]
-      .forEach((v, i) => { const td = document.createElement(i ? 'td' : 'th'); td.textContent = v; tr.append(td); });
-    return tr;
-  };
-  $('#yearRows').replaceChildren(row('Yavru (model)', e.yavru), row('Maketin kuralı', e.kural));
-  $('#yearText').textContent = `Test dönemi ${y.model.test_period[0]} → ${y.model.test_period[1]} (${Math.round(e.yavru.days)} gün). Model bu dönemi eğitimde hiç görmedi.`;
+  const d = y.data;
+  $('#yearText').textContent = yearSummary(y);
   const q = d.quarantine.reduce((t, x) => t + x.n, 0);
-  $('#yearData').textContent = `Veri: ${d.rows.toLocaleString('tr-TR')} ölçüm (5 sn'de bir, ${d.period[0]} → ${d.period[1]}), `
-    + `${(d.events.fire ?? 0)} yangın, ${(d.events.nuisance ?? 0)} yanlış alarm kaynağı (yemek dumanı, toz, egzoz), `
-    + `${(d.events.glare ?? 0)} güneş yansıması; ${q.toLocaleString('tr-TR')} hatalı ölçüm karantinaya ayrıldı. `
-    + 'Ortam sıcaklığı ve nem gerçek Manavgat verisi; olaylar simülasyondur. Sonuçlar simülasyonun varsayımlarına bağlıdır.';
+  $('#yearData').textContent = `Sentetik veri: ${d.rows.toLocaleString('tr-TR')} satır (5 sn'de bir), `
+    + `${d.events.fire ?? 0} simüle yangın, ${d.events.nuisance ?? 0} yanlış alarm kaynağı (yemek dumanı, toz, egzoz), `
+    + `${d.events.glare ?? 0} güneş yansıması; ${q.toLocaleString('tr-TR')} hatalı ölçüm karantinaya ayrıldı. `
+    + 'Ortam sıcaklığı ve nemi gerçek Manavgat hava verisi, sensör ölçekleri gerçek maketten; olaylar simülasyondur. '
+    + 'Kod: pipeline/simulate.py ve pipeline/yavru.py (GitHub).';
+  const rows = hist.rows();
+  const tr = document.createElement('tr');
+  if (rows.length) {
+    const e = evaluateReal(cub.model, rows);
+    [e.readings.toLocaleString('tr-TR'), e.makerFires, `${e.agreed} / ${e.makerFires}`, e.cubOnly].forEach((v) => {
+      const td = document.createElement('td'); td.textContent = String(v); tr.append(td);
+    });
+    $('#realNote').textContent = 'Maketin ThingsBoard\'daki bütün gerçek kayıtları, yavrunun modeli tarayıcıda bu kayıtların üzerinden geçirilerek hesaplandı. '
+      + 'Maketin alarmı alev sensörüne dayanır (0,5 sn\'de bir okunur); yavru ise duman ve ısınma örüntüsü arar. '
+      + 'Bu yüzden duman ve ısınma olmayan kısa alev testlerinde ikisinin farklı sonuç vermesi şaşırtıcı değildir.';
+  } else {
+    const td = document.createElement('td'); td.colSpan = 4; td.textContent = 'Gerçek kayıtlar henüz yüklenmedi (ThingsBoard\'a ulaşılamadı).'; tr.append(td);
+    $('#realNote').textContent = '';
+  }
+  $('#yearRows').replaceChildren(tr);
   $('#year').hidden = false;
   $('#year').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
+
+
+// ---------- ThingsBoard (Wi-Fi): maket ThingsBoard'a MQTT ile gönderir, site oradan okur ----------
+// Herkese açık (public) müşteri girişi yalnızca OKUMA izni verir; şifre ya da cihaz anahtarı yok.
+const tb = { ws: null, poll: null, flat: {}, lastTs: 0, token: null };
+
+const tbToken = () => tbLogin(true);
+
+function tbApply(data) {
+  tb.flat = fromTelemetry(data, tb.flat);
+  if (!tb.flat.__ts || tb.flat.__ts === tb.lastTs) return;   // yeni ölçüm yoksa gösterme
+  tb.lastTs = tb.flat.__ts;
+  const r = fromObject(tb.flat);
+  if (!r) return;
+  const age = (Date.now() - tb.flat.__ts) / 1000;
+  if (age > 60) {
+    setStatus(`ThingsBoard bağlı · son ölçüm ${new Date(tb.flat.__ts).toLocaleString('tr-TR')} (maket şu an kapalı olabilir)`, 'warn');
+  }
+  show(r);
+  hist.addLive(tb.flat);
+}
+
+async function tbPoll() {
+  tbApply(await tbTimeseries());
+}
+
+async function connectTB() {
+  stopDemo();
+  if (state.source === 'usb') await disconnectUSB();
+  setStatus('ThingsBoard\'a bağlanılıyor…', 'warn');
+  try {
+    tb.token = await tbToken();
+  } catch (e) {
+    setStatus('ThingsBoard\'a bağlanılamadı (internet bağlantısını kontrol edin)', 'warn');
+    log('ThingsBoard girişi başarısız', 'red');
+    return;
+  }
+  state.source = 'tb'; state.last = 0; tb.flat = {}; tb.lastTs = 0;
+  $('#tbConnect').textContent = 'ThingsBoard\'ı kapat';
+  log('ThingsBoard\'a bağlandı (Wi-Fi üzerinden, sadece okuma)');
+  await tbPoll().catch(() => {});   // son değerleri hemen göster
+  try {
+    const ws = new WebSocket(`wss://${TB.host}/api/ws`);
+    tb.ws = ws;
+    ws.onopen = () => ws.send(JSON.stringify({
+      authCmd: { cmdId: 0, token: tb.token },
+      cmds: [{ type: 'TIMESERIES', entityType: 'DEVICE', entityId: TB.deviceId, scope: 'LATEST_TELEMETRY', cmdId: 10, keys: TB.keys.join(',') }],
+    }));
+    ws.onmessage = (e) => {
+      try { const m = JSON.parse(e.data); if (m.data) tbApply(m.data); } catch { /* yok say */ }
+    };
+    ws.onclose = () => { if (state.source === 'tb' && tb.ws === ws) startPolling(); };
+    // Bağlantı 90 sn hareketsiz kalınca kapanır: arada boş bir komut gönder
+    tb.keepAlive = setInterval(() => { if (ws.readyState === 1) ws.send(JSON.stringify({ cmds: [] })); }, 30000);
+  } catch {
+    startPolling();
+  }
+}
+
+function startPolling() {
+  if (tb.poll || state.source !== 'tb') return;
+  log('Canlı kanal kapandı, 2 sn\'de bir sorgulamaya geçildi');
+  tb.poll = setInterval(() => tbPoll().catch(() => {}), 2000);
+}
+
+function disconnectTB() {
+  const ws = tb.ws; tb.ws = null;
+  try { ws?.close(); } catch { /* yok say */ }
+  clearInterval(tb.poll); tb.poll = null; clearInterval(tb.keepAlive);
+  state.source = null;
+  setStatus('Maket bağlı değil', 'off');
+  $('#tbConnect').textContent = 'ThingsBoard (Wi-Fi)';
+  log('ThingsBoard bağlantısı kapatıldı');
+}
+
+$('#tbConnect').addEventListener('click', () => (state.source === 'tb' ? disconnectTB() : connectTB()));
+
+const hist = createHistory(document.getElementById('hist'));

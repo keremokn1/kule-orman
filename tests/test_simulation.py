@@ -28,8 +28,22 @@ def test_simulation_is_reproducible_and_labelled():
     assert (ev_a.kind == "fire").sum() == 6
     fire_rows = a[a.fire_active == 1]
     assert len(fire_rows) > 0
-    assert fire_rows.smoke_ppm.median() > a[a.fire_active == 0].smoke_ppm.median() * 2
+    smoke = a[["smoke1", "smoke2"]].max(axis=1)
+    assert smoke[a.fire_active == 1].median() > smoke[a.fire_active == 0].median() * 2
+    calm = a[(a.fire_active == 0) & (a.event_id < 0)]
+    assert 150 < calm.smoke1.median() < 600                   # gerçek maketin temiz hava ölçeği
+    assert (calm.flame_left == 4095).all()                    # alev yokken alev sensörü 4095
     assert a.ts.is_monotonic_increasing
+
+
+def test_firmware_rule_matches_maket_code():
+    s = np.array([300, 1300, 300, 300, 3500])
+    status, risk = simulate.firmware_decision(
+        s, np.array([200] * 5), np.array([4095, 4095, 1000, 4095, 4095]), np.array([4095] * 5),
+        np.array([24.0, 24.0, 24.0, 41.0, 50.0]), np.array([45.0, 45.0, 45.0, 45.0, 15.0]))
+    assert list(status) == ["GUVENLI", "YUKSEK_RISK", "YANGIN", "YUKSEK_RISK", "YUKSEK_RISK"]
+    # 24 °C, %45 nem, duman 300: kuruluk map(45,80,15,0,100)=53 → 15,9; sıcaklık 13 → 3,9; toplam 19
+    assert risk[0] == 19 and risk[2] == 95 and risk[4] == 100
 
 
 def test_bad_readings_are_quarantined_not_dropped(tmp_path, monkeypatch):
@@ -44,7 +58,8 @@ def test_bad_readings_are_quarantined_not_dropped(tmp_path, monkeypatch):
     raw = con.execute("SELECT count(*) FROM staging.sim_raw").fetchone()[0]
     assert quarantined > 0
     assert len(feats) + quarantined == raw                   # hiçbir satır kaybolmadı
-    assert feats.smoke_ppm.max() < 4095                      # sıçramalar özelliklere girmedi
+    reasons = set(con.execute("SELECT DISTINCT reason FROM quality.sim_quarantine").fetchall())
+    assert ("MQ-2 tek örneklik sıçrama (ADC tavanı)",) in reasons
 
 
 def test_episode_counting_and_detection_delay():

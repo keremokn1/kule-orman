@@ -14,39 +14,45 @@ An ESP32-based forest-fire early-warning diorama, plus an end-to-end data projec
   <a href="https://keremokn1.github.io/kule-orman/"><img src="media/demo.gif" alt="Scrolling through the site moves the camera through the diorama: forest entrance, sensor field, river, the ESP32 in the cave, simulator and tests" width="560"></a>
 </p>
 
+## The diorama: hardware and real data flow
+
+- **ESP32** · **DHT22** (temperature, humidity) · **2 × MQ-2** (smoke in zones 1 and 2, raw ADC 0–4095) · **2 × infrared flame sensors** (left, right; raw value below 2500 = flame) · green, blue, red LEDs · buzzer (siren).
+- Sensors are read every 0.5 s and the decision is made on the diorama itself: **FIRE** (flame), **HIGH RISK** (smoke > 1200, temperature > 40 °C or risk score > 50), **SAFE**. Code: `firmware/kule_esp32/kule_esp32.ino` (Wi-Fi password and device token live in `secrets.h`, never committed).
+- Readings go to **ThingsBoard** over **MQTT** every 2 s. The site reads ThingsBoard with public **read-only** access: the live page (`/canli/`) shows the latest values and **real history charts**, downloadable as CSV. The site never sends commands to the diorama.
+- The site keeps three kinds of content apart: **real sensor data** (live page, test log), **real weather data** (the pipeline, Open-Meteo) and **example simulation / concept** (the `/simulasyon/` page and the cub model). Each is labelled on the page.
+
 ## Results
 
-As of 6 December 2026. The model is retrained on every run; current numbers are on the site's "Gerçek veri" (real data) section and in `web/public/data/summary.json`.
+As of 7 December 2026. The model is retrained on every run; current numbers are on the site's "Gerçek veri" (real data) section and in `web/public/data/summary.json`.
 
-Test period: 1 Jan 2025 – 6 Dec 2026 (16,911 hours the model never saw). Only **1.8%** of these hours are high-risk.
+Test period: 1 Jan 2025 – 7 Dec 2026 (16,942 hours the model never saw). Only **1.8%** of these hours are high-risk.
 
 | Method | Inputs | AUC | Precision | Recall | F1 |
 |---|---|---:|---:|---:|---:|
-| Diorama's fixed rule | temperature ≥ 35 °C or humidity < 25% | – | 0.20 | 0.45 | 0.28 |
+| Diorama's rule (weather part) | temperature > 40 °C or risk score > 50 | – | 0.32 | 0.03 | 0.06 |
 | **Model (logistic regression)** | temperature, humidity, hour, season | **0.95** | **0.23** | **0.58** | **0.33** |
 | Check: add wind too (label leakage) | + wind | 1.00 | 0.92 | 1.00 | 0.96 |
 
 How to read it:
-- With the same sensors, the model beats the diorama's rule by **20% on F1** (0.28 → 0.33) and catches more of the high-risk hours (recall 0.45 → 0.58).
+- The diorama's rule is built to **detect** a fire (flame, smoke), not to flag fire weather, so it marks only 3% of the high-risk hours. With the same two sensors (temperature, humidity) plus hour and season, the model catches 58%. It is a "how risky is the weather today" indicator to sit next to the diorama's alarm, not a replacement for it.
 - Precision looks low because the positive class is rare (1.8%). An AUC of 0.95 means the model ranks risky and safe hours well.
 - **The "add wind too" row is a leakage check, not a result.** The target label (FFWI ≥ 30) is itself computed from temperature, humidity and wind, so a model that sees all three simply re-learns the formula (AUC 1.00). It is kept on purpose to make that visible.
 - For the same reason the main model predicts a **fire-weather index, not fires**: it measures how much of the index the diorama's two sensors can recover. The next step is to replace the label with real fire detections (NASA FIRMS).
 
-## Simulated sensor data and the "cub" model (synthetic)
+## Example simulation / concept: synthetic sensor data and the "cub" model
 
-The diorama itself only produces a few minutes of test data, so its sensors are **simulated** for a full year as if the diorama stood in Manavgat. This data is **synthetic and labelled as such everywhere**:
+> **The data in this section is not a real measurement.** It is labelled "ÖRNEK SİMÜLASYON / KONSEPT" (example simulation / concept) everywhere on the site. Real measurements live in ThingsBoard and are charted on the live page (`/canli/`).
 
-- **Real input:** hourly temperature, humidity and fire-weather index from the pipeline above.
-- **Simulated on top (every 5 s, 6.3 million rows, monthly Parquet):** 220 fire starts (more likely in high-risk hours: smoke rises exponentially, temperature rises, humidity drops, the flame sensor sees it later), 777 nuisance sources (cooking smoke, dust, exhaust), sun glare on the flame sensor, sensor spikes, DHT22 dropouts and Wi-Fi gaps. Every event is labelled. Same seed → same data (`pipeline/simulate.py`).
-- **Same engineering as the real pipeline:** bad readings are quarantined with a reason (3,817 rows), features are computed in SQL with time-based window functions (`sql/sim/01_features.sql`).
-- **The cub model** (`pipeline/yavru.py`, logistic regression on smoke level, how fast smoke rises, temperature rise, humidity drop, flame) answers "is a fire starting right now?". Trained on 9 months, tested on the last 3 months it never saw, evaluated **per event** against the diorama's fixed rule:
+The diorama's real records are a few test sessions (4 sessions, 1,463 readings). To try big-data methods, a full year of the diorama standing in Manavgat is **simulated**:
 
-| Last 91 days (synthetic) | Fires caught | Median time to notice | 90th percentile | False alarms / month |
-|---|---:|---:|---:|---:|
-| Diorama's fixed rule | 46 / 46 | 58 s | 98 s | 7.9 |
-| **Cub model** | **46 / 46** | **15 s** | **28 s** | **7.6** |
+- **Real inputs:** hourly temperature, humidity and fire weather index from the pipeline above; sensor scales from the real diorama (MQ-2 raw value ~200–600 in clean air, flame sensor 4095 with no flame).
+- **Simulated (every 5 s, 6,300,460 rows, monthly Parquet):** 220 fire starts, 705 nuisance sources (cooking smoke, dust, exhaust), 2,206 humidity swings, sun glare, sensor spikes, DHT22 errors and Wi-Fi gaps. The diorama's own decision rule is applied to every row (`status`, `risk_score`). Same seed → same data (`pipeline/simulate.py`).
+- **Same engineering as the real pipeline:** bad readings are quarantined with a reason (3,966 rows), features are computed in SQL with time-based window functions (`sql/sim/01_features.sql`).
+- **The cub model** (`pipeline/yavru.py`): logistic regression on smoke height above its own baseline and how long it stays there, how fast smoke rises, temperature rise, humidity drop and flame. **It does not raise the alarm; the diorama does** (its flame sensors are read every 0.5 s). The cub comments on the pattern it sees on the live page.
 
-These numbers describe the simulation, not the real world: the model learns the patterns the simulator was built with (a fire changes smoke, temperature and humidity together; cooking smoke changes only smoke). They show the method works end to end; the real test is the diorama's own recorded runs. The trained weights run in the browser on the live page (`/canli/`), where the cub comments on live readings, summarises the session and explains its training.
+On the last 91 simulated days it never saw, it noticed 45 of 45 simulated fires and said "fire" 0 times when there was none. These numbers only measure the simulation's own assumptions; there is **no** speed comparison with the diorama.
+
+**Exam on real data:** the live page button runs the cub over every real ThingsBoard record in the browser and compares it with the diorama's own decision. As of 7 December: the diorama saw a flame 27 times and said FIRE; these short flame tests had no lasting smoke or warming, so the cub called none of them a fire start, and it raised no false "fire" while the diorama said SAFE. The first version raised false alarms on real humidity swings; humidity swings like the real diorama's were added to the simulation and the model was retrained. That is how the real data exposed a gap in the simulation.
 
 ## Architecture
 
@@ -92,7 +98,7 @@ The **Fosberg Fire Weather Index (FFWI)**, used by the US Forest Service, is a 0
 # Data pipeline (Python 3.13)
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt   # every package pinned with hashes (generated from requirements.in)
-python -m pytest -q               # 21 tests, synthetic data, no internet needed
+python -m pytest -q               # 22 tests, synthetic data, no internet needed
 python -m pipeline.run            # download and process
 python -m pipeline.run --offline  # process the raw data already on disk
 python -m pipeline.simulate      # synthetic diorama sensors, 1 year (needs the warehouse)
@@ -116,7 +122,7 @@ sql/             transformations: core and analysis tables
 tests/           pytest tests + synthetic test-data generator
 data/raw/        raw data (monthly JSON, kept in the repo)
 web/             website (Vite): diorama journey, simulator, data section, Bilge
-firmware/        ESP32 reference code
+firmware/        the diorama's real ESP32 code (secrets in secrets.h)
 media/           demo GIF
 ```
 

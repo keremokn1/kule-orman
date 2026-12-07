@@ -1,15 +1,17 @@
-"""Bilge'nin yavrusu: maketin sensörlerinden yangın başlangıcını erken fark eden model.
+"""Bilge'nin yavrusu: ÖRNEK SİMÜLASYON / KONSEPT model.
 
 Veri: pipeline/simulate.py'nin ürettiği SENTETİK maket verisi (gerçek Manavgat havası
-üzerine simüle edilmiş olaylar). Görev: her 5 sn'lik ölçümde "şu an yangın var mı?".
+üzerine simüle edilmiş olaylar, sensör ölçekleri gerçek maketten). Görev: her 5 sn'lik
+ölçümde "şu an yangın başlıyor mu?".
 
-Neden sabit kuraldan iyi olabilir? Kural (duman > 800 ya da alev ya da > 45 °C) dumanın
-belli bir seviyeye ulaşmasını bekler. Yavru ise dumanın ne kadar HIZLI arttığına, aynı
-anda sıcaklığın artıp nemin düşüp düşmediğine bakar: yemek dumanı hızlı yükselir ama
-sıcaklığı değiştirmez, yangın ise üçünü birlikte değiştirir.
+Ne yapar? Maketin kendisi alarmı zaten verir (alev sensörü 0,5 sn'de bir okunur). Yavru
+alarm vermez, YORUM yapar: dumanın tabanına göre ne kadar yükseldiğine, ne kadar hızlı
+arttığına, aynı anda sıcaklığın artıp nemin düşüp düşmediğine bakar. Yemek dumanı hızlı
+yükselir ama sıcaklığı değiştirmez; yangın hepsini birlikte değiştirir.
 
-Değerlendirme olay bazlıdır: her yangın için kaç saniyede fark edildi, kaç yangın
-kaçırıldı, yangın yokken günde kaç kez boşuna alarm verildi.
+Değerlendirme olay bazlıdır ve YALNIZCA simülasyon içindir: her simüle yangın kaç
+saniyede fark edildi, kaç tanesi kaçırıldı, yangın yokken günde kaç boşa alarm verildi.
+Gerçek maketle karşılaştırma tarayıcıda, ThingsBoard'daki gerçek test kayıtlarıyla yapılır.
 
 Çıktı: web/public/data/yavru.json (tarayıcıdaki yavru bu ağırlıklarla çalışır).
 """
@@ -29,19 +31,21 @@ from sklearn.preprocessing import StandardScaler
 from pipeline import config
 from pipeline.simulate import EVENTS_FILE, SIM_DIR
 
-FEATURES = ["log_smoke", "smoke_d30", "smoke_d120", "temp_d120", "rh_d120", "flame_20s"]
+FEATURES = ["smoke_rel", "smoke_rel_60", "smoke_up30", "smoke_up120", "temp_up120", "rh_drop120", "flame_20s"]
 FEATURE_LABELS = {
-    "log_smoke": "duman seviyesi",
-    "smoke_d30": "dumanın son 30 sn'deki artışı",
-    "smoke_d120": "dumanın son 2 dk'daki artışı",
-    "temp_d120": "sıcaklığın son 2 dk'daki artışı",
-    "rh_d120": "nemin son 2 dk'daki değişimi",
-    "flame_20s": "son 20 sn'de alev görülmesi",
+    "smoke_rel": "dumanın son 30 dk'daki tabanına göre yüksekliği",
+    "smoke_rel_60": "dumanın son 1 dk boyunca tabanın üstünde kalması",
+    "smoke_up30": "dumanın son 30 sn'deki artışı",
+    "smoke_up120": "dumanın son 2 dk'daki artışı",
+    "temp_up120": "sıcaklığın son 2 dk'daki artışı",
+    "rh_drop120": "nemin son 2 dk'daki düşüşü",
+    "flame_20s": "son 20 sn'de alevin görüldüğü ölçümlerin payı",
 }
 EXPORT_FILE = config.ROOT / "web" / "public" / "data" / "yavru.json"
 TEST_MONTHS = 3          # son 3 ay test, öncesi eğitim
 CONFIRM = 2              # model alarmı için art arda 2 ölçüm (10 sn) gerekir
 QUIET_AFTER_FIRE_S = 900 # yangın söndükten sonraki 15 dk "yanlış alarm" sayılmaz (duman dağılıyor)
+MIN_DETECT = 0.98        # eşik seçimi: eğitimdeki yangınların en az %98'ini yakalayan en az boşa alarmlı eşik
 
 
 def load_features(con) -> pd.DataFrame:
@@ -49,10 +53,10 @@ def load_features(con) -> pd.DataFrame:
     con.execute("CREATE SCHEMA IF NOT EXISTS staging")
     con.execute(sql.replace("{{sim_glob}}", (SIM_DIR / "**" / "*.parquet").as_posix()))
     df = con.sql("""
-        SELECT ts, fire_active::TINYINT AS y, event_id, smoke_ppm::FLOAT AS smoke_ppm,
-               ln(1 + smoke_ppm)::FLOAT AS log_smoke, smoke_d30::FLOAT AS smoke_d30,
-               smoke_d120::FLOAT AS smoke_d120, temp_d120::FLOAT AS temp_d120,
-               rh_d120::FLOAT AS rh_d120, flame_20s::FLOAT AS flame_20s,
+        SELECT ts, fire_active::TINYINT AS y, event_id, status, smoke::FLOAT AS smoke,
+               smoke_rel::FLOAT AS smoke_rel, smoke_rel_60::FLOAT AS smoke_rel_60, smoke_up30::FLOAT AS smoke_up30,
+               smoke_up120::FLOAT AS smoke_up120, temp_up120::FLOAT AS temp_up120,
+               rh_drop120::FLOAT AS rh_drop120, flame_20s::FLOAT AS flame_20s,
                temperature_c::FLOAT AS temperature_c, flame::TINYINT AS flame
         FROM core.sim_features ORDER BY ts
     """).df()
@@ -114,11 +118,6 @@ def evaluate(df: pd.DataFrame, alarm: np.ndarray, fires: pd.DataFrame, confirm: 
     }
 
 
-def rule_alarm(df: pd.DataFrame) -> np.ndarray:
-    """Maketin sabit kuralı (kırmızı seviye): duman > 800 ya da alev ya da sıcaklık > 45 °C."""
-    return ((df["smoke_ppm"] > 800) | (df["flame"] == 1) | (df["temperature_c"] > 45)).to_numpy()
-
-
 def main() -> None:
     t0 = time.time()
     con = duckdb.connect()
@@ -135,49 +134,42 @@ def main() -> None:
 
     # Eğitim: tüm yangın örnekleri + yanlış alarm kaynakları + normal örneklerin %8'i
     rng = np.random.default_rng(7)
-    tricky = train["event_id"].isin(events.loc[events["kind"].isin(["nuisance", "glare"]), "event_id"])
+    tricky = train["event_id"].isin(events.loc[events["kind"].isin(["nuisance", "glare", "rh_swing"]), "event_id"])
     sample = train[(train["y"] == 1) | tricky | (rng.random(len(train)) < 0.08)]
     scaler = StandardScaler().fit(sample[FEATURES])
-    clf = LogisticRegression(max_iter=500, class_weight="balanced").fit(scaler.transform(sample[FEATURES]), sample["y"])
+    clf = LogisticRegression(max_iter=500).fit(scaler.transform(sample[FEATURES]), sample["y"])
 
     def proba(part):
         return clf.predict_proba(scaler.transform(part[FEATURES]))[:, 1]
 
-    # Eşik: eğitim döneminde kuraldan FAZLA yanlış alarm vermeyen, en hızlı fark eden eşik
+    # Eşik: eğitimdeki yangınların en az %98'ini yakalayanlar içinde en az boşa alarm veren, eşitse en hızlı
     p_train = proba(train)
-    rule_train = evaluate(train.reset_index(drop=True), rule_alarm(train), fires_train, 1)
+    tr = train.reset_index(drop=True)
     best = None
-    for thr in np.round(np.arange(0.5, 0.995, 0.01), 3):
-        ev = evaluate(train.reset_index(drop=True), p_train >= thr, fires_train, CONFIRM)
-        ok = ev["false_alarms_per_day"] <= rule_train["false_alarms_per_day"] and ev["missed"] <= rule_train["missed"]
-        if ok and (best is None or (ev["median_delay_s"] or 1e9) < (best[1]["median_delay_s"] or 1e9)):
-            best = (float(thr), ev)
-    threshold = best[0] if best else 0.9
+    for thr in np.round(np.concatenate([np.arange(0.5, 0.95, 0.01), np.arange(0.95, 0.999, 0.002)]), 3):
+        ev = evaluate(tr, p_train >= thr, fires_train, CONFIRM)
+        if ev["detected"] < MIN_DETECT * ev["fires"]:
+            continue
+        key = (ev["false_alarms"], ev["median_delay_s"] if ev["median_delay_s"] is not None else 1e9)
+        if best is None or key < best[0]:
+            best = (key, float(thr))
+    threshold = best[1] if best else 0.95
 
     p_test = proba(test)
     model_ev = evaluate(test, p_test >= threshold, fires_test, CONFIRM)
-    rule_ev = evaluate(test, rule_alarm(test), fires_test, 1)
     auc = float(roc_auc_score(test["y"], p_test))
 
-    # Geçmiş yorumu için: her test yangınında yavru kuraldan kaç sn önce fark etti?
-    gains, examples = [], []
-    for (_, f), dm, dr in zip(fires_test.iterrows(), model_ev["delays"], rule_ev["delays"]):
-        if dm is not None and dr is not None:
-            gains.append(dr - dm)
-        examples.append({"start": f["start"].strftime("%Y-%m-%d %H:%M"), "ffwi": round(float(f["ffwi"]), 1),
-                         "yavru_s": dm, "kural_s": dr, "flame_seen": bool(f["flame_seen"])})
-    ts_test = test["ts"]
+    examples = [{"start": f["start"].strftime("%Y-%m-%d %H:%M"), "ffwi": round(float(f["ffwi"]), 1),
+                 "yavru_s": dm, "flame_seen": bool(f["flame_seen"])}
+                for (_, f), dm in zip(fires_test.iterrows(), model_ev["delays"])]
     fa_sources = []
     for idx in model_ev["false_alarm_idx"]:
         eid = int(test.loc[idx, "event_id"])
-        fa_sources.append(events.loc[events["event_id"] == eid, "source"].iloc[0] if eid >= 0 and events.loc[events["event_id"] == eid, "kind"].iloc[0] == "nuisance"
-                          else ("güneş yansıması" if eid >= 0 else "belirsiz"))
-    rule_fa_sources = []
-    for idx in rule_ev["false_alarm_idx"]:
-        eid = int(test.loc[idx, "event_id"])
         kind = events.loc[events["event_id"] == eid, "kind"].iloc[0] if eid >= 0 else None
-        rule_fa_sources.append({"nuisance": events.loc[events["event_id"] == eid, "source"].iloc[0] if kind == "nuisance" else None,
-                                "glare": "güneş yansıması"}.get(kind) or "belirsiz")
+        fa_sources.append(events.loc[events["event_id"] == eid, "source"].iloc[0] if kind == "nuisance"
+                          else {"glare": "güneş yansıması", "rh_swing": "nem dalgalanması"}.get(kind, "belirsiz"))
+    # Simüle verinin her satırına maketin kodundaki kural uygulandı: hangi kararlar çıktı?
+    status_counts = con.execute("SELECT status, count(*) AS n FROM staging.sim_raw GROUP BY 1 ORDER BY 2 DESC").df()
 
     monthly = (events[events["kind"] == "fire"].assign(m=lambda d: d["start"].dt.strftime("%Y-%m"))
                .groupby("m").size().reset_index(name="n"))
@@ -187,7 +179,8 @@ def main() -> None:
     out = {
         "synthetic": True,
         "generated_at": datetime.now().strftime("%Y-%m-%dT%H:%M"),
-        "description": "Sentetik maket verisi: gerçek Manavgat saatlik havası üzerine simüle edilmiş sensör olayları.",
+        "label": "ÖRNEK SİMÜLASYON / KONSEPT",
+        "description": "Sentetik maket verisi: gerçek Manavgat saatlik havası üzerine simüle edilmiş sensör olayları. Gerçek ölçüm değildir.",
         "data": {
             "rows": int(raw_rows),
             "rows_clean": int(len(df)),
@@ -197,6 +190,8 @@ def main() -> None:
             "events": {k: int(v) for k, v in kinds.items()},
             "fires_by_month": monthly.to_dict("records"),
             "fires_in_high_risk_hours": int((fires["ffwi"] >= config.HIGH_RISK_THRESHOLD).sum()),
+            "sensor_scale": "MQ-2 ve alev sensörleri ham ADC 0–4095 (gerçek maketle aynı)",
+            "firmware_status": status_counts.to_dict("records"),
         },
         "model": {
             "features": FEATURES,
@@ -213,22 +208,15 @@ def main() -> None:
         },
         "evaluation": {
             "yavru": strip(model_ev),
-            "kural": strip(rule_ev),
-            "median_gain_s": float(np.median(gains)) if gains else None,
-            "earlier_in": int(sum(g > 0 for g in gains)),
-            "compared": len(gains),
+            "scope": "yalnızca simülasyon; gerçek maketle hız karşılaştırması yapılmaz",
             "yavru_false_alarm_sources": pd.Series(fa_sources).value_counts().to_dict() if fa_sources else {},
-            "kural_false_alarm_sources": pd.Series(rule_fa_sources).value_counts().to_dict() if rule_fa_sources else {},
             "fires": examples,
         },
     }
     EXPORT_FILE.write_text(json.dumps(out, ensure_ascii=False, indent=1, default=float), encoding="utf-8")
-    m, r = model_ev, rule_ev
-    print(f"Yavru (test, {m['days']} gün): {m['detected']}/{m['fires']} yangın, medyan {m['median_delay_s']} sn, "
-          f"{m['false_alarms_per_day']} yanlış alarm/gün · AUC {auc:.3f} · eşik {threshold}")
-    print(f"Kural (test):            {r['detected']}/{r['fires']} yangın, medyan {r['median_delay_s']} sn, "
-          f"{r['false_alarms_per_day']} yanlış alarm/gün")
-    print(f"Yavru {out['evaluation']['earlier_in']}/{len(gains)} yangında daha erken; medyan kazanç {out['evaluation']['median_gain_s']} sn")
+    m = model_ev
+    print(f"Yavru (simülasyon testi, {m['days']} gün): {m['detected']}/{m['fires']} yangın, medyan {m['median_delay_s']} sn, "
+          f"{m['false_alarms_per_day']} boşa alarm/gün · AUC {auc:.3f} · eşik {threshold}")
     print(f"Ağırlıklar: {dict(zip(FEATURES, clf.coef_[0].round(2)))} · {time.time() - t0:.0f} sn")
 
 

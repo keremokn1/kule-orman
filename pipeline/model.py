@@ -13,7 +13,8 @@ Model: lojistik regresyon. Basit, hızlı ve AÇIKLANABİLİR: her özelliğin e
 Değerlendirme dürüst olsun diye zamana göre bölünür:
   eğitim = geçmiş yıllar, test = en yeni dönem (model geleceği hiç görmeden test edilir).
 Karşılaştırma:
-  - Maket kuralı: "sıcaklık ≥ 35 °C veya nem < %25 ise riskli" (sabit eşik)
+  - Maketin kendi kuralı (firmware/kule_esp32): sıcaklık > 40 °C ya da risk skoru > 50
+    ise YÜKSEK RİSK. Hava verisinde duman ve alev yok, duman temiz hava değerinde sayılır.
   - Rüzgârlı model: rüzgâr sensörü eklesek ne kazanırdık?
 """
 from __future__ import annotations
@@ -25,6 +26,14 @@ from sklearn.metrics import f1_score, precision_score, recall_score, roc_auc_sco
 from sklearn.preprocessing import StandardScaler
 
 from . import config
+
+def maket_weather_rule(temp: np.ndarray, rh: np.ndarray) -> np.ndarray:
+    """Maketin YÜKSEK RİSK kararı, yalnızca hava için: duman temiz havada (300), alev yok."""
+    from .simulate import firmware_decision
+    n = len(temp)
+    status, _ = firmware_decision(np.full(n, 300), np.full(n, 230), np.full(n, 4095), np.full(n, 4095), temp, rh)
+    return (status != "GUVENLI").astype(int)
+
 
 BASE_FEATURES = ["temperature_c", "humidity_pct", "hour_sin", "hour_cos", "month_sin", "month_cos"]
 FEATURE_LABELS = {
@@ -85,7 +94,7 @@ def train(con) -> dict | None:
     prob = clf.predict_proba(scaler.transform(te[BASE_FEATURES]))[:, 1]
     metrics = _scores(te["target"], prob >= threshold, prob)
 
-    rule = ((te["temperature_c"] >= 35) | (te["humidity_pct"] < 25)).astype(int)
+    rule = maket_weather_rule(te["temperature_c"].to_numpy(float), te["humidity_pct"].to_numpy(float))
     baseline = _scores(te["target"], rule)
 
     wind_feats = BASE_FEATURES + ["wind_kmh"]
@@ -113,7 +122,7 @@ def train(con) -> dict | None:
         "test_rows": int(len(te)),
         "base_rate": round(float(te["target"].mean()), 4),
         "metrics": metrics,
-        "baseline_rule": {"name": "Sıcaklık ≥ 35 °C veya nem < %25", **baseline},
+        "baseline_rule": {"name": "Sıcaklık > 40 °C ya da risk skoru > 50", **baseline},
         "with_wind": with_wind,
         "importance": importance,
     }

@@ -13,7 +13,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",   // stil özniteliği (style="...") kullanılan grafikler için
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self' https://eu.thingsboard.cloud wss://eu.thingsboard.cloud",
   "media-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -81,10 +81,11 @@ export default defineConfig({
   plugins: [cspPlugin, prerenderPlugin],
   build: {
     rollupOptions: {
-      // İki sayfa: ana site ve canlı panel (/canli/)
+      // Üç sayfa: ana site, canlı panel (/canli/, gerçek veri) ve simülasyon (/simulasyon/, konsept)
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         canli: fileURLToPath(new URL('./canli/index.html', import.meta.url)),
+        simulasyon: fileURLToPath(new URL('./simulasyon/index.html', import.meta.url)),
       },
     },
   },

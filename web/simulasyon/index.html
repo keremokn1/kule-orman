@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1713" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="description" content="K.U.L.E. simülasyon ve öngörü sayfası: büyük veri senaryosu ve yangın yayılma konsepti. Gerçek ölçüm değildir." />
+  <title>K.U.L.E. · Simülasyon / Öngörü</title>
+  <link rel="stylesheet" href="/src/canli.css" />
+  <link rel="stylesheet" href="/src/simulasyon.css" />
+</head>
+<body data-level="none" class="sm-page">
+  <header class="lv-top">
+    <a class="lv-brand" href="../">K.U.L.E. <span class="sm-brand">SİMÜLASYON</span></a>
+    <nav class="lv-actions">
+      <a class="lv-btn" href="../canli/">Gerçek veri: canlı panel</a>
+      <a class="lv-btn" href="../">Siteye dön</a>
+    </nav>
+  </header>
+
+  <div class="sm-banner" role="note">
+    <strong>ÖRNEK SİMÜLASYON / KONSEPT</strong>
+    <span>Bu sayfadaki grafikler gerçek ölçüm değildir. Raporda anlatılan büyük veri ve yangın yayılma fikirlerini canlandıran hesaplamalardır. Gerçek sensör verisi <a href="../canli/">canlı panelde</a>.</span>
+  </div>
+
+  <main class="sm-main">
+    <!-- 1 · Kuraklık ve tutuşma riski -->
+    <section class="sm-card" aria-labelledby="riskTitle">
+      <h2 id="riskTitle">Kuraklık ve tutuşma riski <span class="lv-badge" data-kind="mix">GİRDİ GERÇEK · HESAP MODEL</span></h2>
+      <p class="sm-lede">Maketteki DHT22'nin son gerçek ölçümü alınır ve Fosberg Yangın Hava İndeksi (FFWI) hesaplanır. Maket rüzgâr ölçmediği için <b>rüzgâr bir varsayımdır</b>; kaydırıcıyla değiştirin.</p>
+      <div class="sm-risk">
+        <div class="sm-inputs">
+          <p class="sm-src" id="srcLine">ThingsBoard'dan son ölçüm alınıyor…</p>
+          <label class="sm-range"><span>Sıcaklık <output id="tOut">–</output></span><input id="tIn" type="range" min="0" max="50" step="0.1" value="25"></label>
+          <label class="sm-range"><span>Bağıl nem <output id="hOut">–</output></span><input id="hIn" type="range" min="5" max="100" step="0.1" value="45"></label>
+          <label class="sm-range"><span>Rüzgâr (varsayım) <output id="wOut">–</output></span><input id="wIn" type="range" min="0" max="60" step="1" value="15"></label>
+          <button class="lv-btn" id="resetReal" type="button">Gerçek ölçüme dön</button>
+        </div>
+        <div class="sm-gauge" id="gauge" data-band="low">
+          <span class="lv-micro">FFWI · YANGIN HAVA İNDEKSİ</span>
+          <strong id="ffwi">–</strong>
+          <div class="sm-meter" aria-hidden="true"><i id="ffwiBar"></i><b style="left:30%"></b></div>
+          <p id="ffwiText"></p>
+          <p class="sm-sub" id="emcText"></p>
+        </div>
+      </div>
+      <p class="lv-note">FFWI formülü veri hattındakiyle aynıdır (sql/02_core_hourly_risk.sql; Fosberg, 1978). 30 ve üstü, modelin "yüksek riskli saat" eşiğidir. Maket içeride durduğu için oda havası ölçülür; açık havada değerler farklı olur.</p>
+    </section>
+
+    <!-- 2 · 50.000 düğüm -->
+    <section class="sm-card" aria-labelledby="nodesTitle">
+      <h2 id="nodesTitle">Türkiye geneli düğüm senaryosu <span class="lv-badge">SENARYO HESABI</span></h2>
+      <p class="sm-lede">Ormanlara maketin aynısından <b id="nodeLead">50.000</b> tane konsaydı, her biri ThingsBoard'a bizim maketin gönderdiği mesajın aynısını gönderseydi ne kadar veri oluşurdu?</p>
+      <div class="sm-controls">
+        <label class="sm-range"><span>Düğüm sayısı <output id="nOut">–</output></span><input id="nIn" type="range" min="1000" max="100000" step="1000" value="50000"></label>
+        <label class="sm-range"><span>Gönderim aralığı <output id="iOut">–</output></span><input id="iIn" type="range" min="0" max="4" step="1" value="0"></label>
+      </div>
+      <div class="sm-tiles">
+        <article><span class="lv-micro">MESAJ / GÜN</span><b id="mDay">–</b></article>
+        <article><span class="lv-micro">HAM JSON / GÜN</span><b id="gbDay">–</b></article>
+        <article><span class="lv-micro">HAM JSON / YIL</span><b id="tbYear">–</b></article>
+        <article><span class="lv-micro">PARQUET + ZSTD / YIL</span><b id="pqYear">–</b></article>
+      </div>
+      <div class="sm-chart" id="volChart"></div>
+      <p class="lv-note" id="volNote"></p>
+    </section>
+
+    <!-- 3 · Yayılma -->
+    <section class="sm-card" aria-labelledby="spreadTitle">
+      <h2 id="spreadTitle">Yangın yayılma konsepti <span class="lv-badge">KAVRAMSAL MODEL</span></h2>
+      <p class="sm-lede">Bir düğüm alev gördüğünde yangın nasıl büyüyebilir? Basit bir hücresel model: her dakika yanan hücre komşusunu belli bir olasılıkla tutuşturur. Rüzgâr yayılmayı rüzgâr yönüne iter, nem yavaşlatır.</p>
+      <div class="sm-spread">
+        <div class="sm-controls">
+          <label class="sm-range"><span>Rüzgâr hızı <output id="swOut">–</output></span><input id="swIn" type="range" min="0" max="60" step="1" value="20"></label>
+          <label class="sm-range"><span>Rüzgâr yönü (estiği yöne) <output id="sdOut">–</output></span><input id="sdIn" type="range" min="0" max="345" step="15" value="45"></label>
+          <label class="sm-range"><span>Bağıl nem <output id="shOut">–</output></span><input id="shIn" type="range" min="5" max="90" step="1" value="25"></label>
+          <label class="sm-range"><span>Erken müdahale (dakika) <output id="srOut">–</output></span><input id="srIn" type="range" min="5" max="60" step="5" value="15"></label>
+          <button class="lv-btn lv-btn--primary" id="spreadRun" type="button">Simülasyonu oynat</button>
+        </div>
+        <div class="sm-mapbox"><p class="sm-now" id="spreadNow" aria-live="off"></p><canvas id="spreadMap" width="672" height="420" aria-label="Yanmış alan haritası (simülasyon)"></canvas></div>
+      </div>
+      <p class="sm-legend"><i style="background:#ffb347"></i>yanıyor <i style="background:#8a2f26"></i>müdahaleyle yanan alan <i style="background:#4a3328"></i>müdahale olmasaydı yanacak alan <i style="background:#2b3a32"></i>yanmaz (kaya, yol)</p>
+      <div class="sm-chart" id="spreadChart"></div>
+      <p class="lv-note">Kavramsal bir modeldir; gerçek yangın davranışı modelleri (Rothermel, FARSITE) yakıt tipi, eğim ve rüzgârı fiziksel denklemlerle hesaplar. Her hücre 1 hektar, her adım 1 dakika kabul edilmiştir. Amaç sayısal tahmin değil, erken algılamanın neden önemli olduğunu göstermektir.</p>
+    </section>
+  </main>
+
+  <footer class="lv-foot">
+    <span>ÖRNEK SİMÜLASYON / KONSEPT · gerçek ölçüm değildir</span>
+    <a href="../canli/">Gerçek sensör verisi →</a>
+  </footer>
+
+  <script type="module" src="/src/simulasyon.js"></script>
+</body>
+</html>

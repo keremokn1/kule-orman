@@ -1,22 +1,23 @@
 {
  "synthetic": true,
- "generated_at": "2026-12-07T20:01",
- "description": "Sentetik maket verisi: gerçek Manavgat saatlik havası üzerine simüle edilmiş sensör olayları.",
+ "generated_at": "2026-12-07T21:42",
+ "label": "ÖRNEK SİMÜLASYON / KONSEPT",
+ "description": "Sentetik maket verisi: gerçek Manavgat saatlik havası üzerine simüle edilmiş sensör olayları. Gerçek ölçüm değildir.",
  "data": {
-  "rows": 6301355,
-  "rows_clean": 6297538,
+  "rows": 6300460,
+  "rows_clean": 6296494,
   "quarantine": [
    {
     "reason": "DHT22 okunamadı",
-    "n": 2331
+    "n": 2536
+   },
+   {
+    "reason": "MQ-2 tek örneklik sıçrama (ADC tavanı)",
+    "n": 752
    },
    {
     "reason": "sıcaklık aralık dışı",
-    "n": 743
-   },
-   {
-    "reason": "MQ-2 ADC tavanı (sıçrama)",
-    "n": 743
+    "n": 678
    }
   ],
   "period": [
@@ -25,29 +26,30 @@
   ],
   "step_s": 5,
   "events": {
-   "dht_dropout": 349,
+   "dht_dropout": 386,
    "fire": 220,
-   "glare": 29,
-   "nuisance": 777,
-   "spike": 1491,
-   "wifi_gap": 165
+   "glare": 36,
+   "nuisance": 705,
+   "rh_swing": 2206,
+   "spike": 1439,
+   "wifi_gap": 181
   },
   "fires_by_month": [
    {
     "m": "2025-12",
-    "n": 13
+    "n": 11
    },
    {
     "m": "2026-01",
-    "n": 22
+    "n": 24
    },
    {
     "m": "2026-02",
-    "n": 16
+    "n": 9
    },
    {
     "m": "2026-03",
-    "n": 22
+    "n": 24
    },
    {
     "m": "2026-04",
@@ -55,82 +57,102 @@
    },
    {
     "m": "2026-05",
-    "n": 16
+    "n": 13
    },
    {
     "m": "2026-06",
-    "n": 14
+    "n": 28
    },
    {
     "m": "2026-07",
-    "n": 30
+    "n": 29
    },
    {
     "m": "2026-08",
-    "n": 17
+    "n": 16
    },
    {
     "m": "2026-09",
-    "n": 19
+    "n": 11
    },
    {
     "m": "2026-10",
-    "n": 12
-   },
-   {
-    "m": "2026-11",
     "n": 19
    },
    {
+    "m": "2026-11",
+    "n": 14
+   },
+   {
     "m": "2026-12",
-    "n": 2
+    "n": 4
    }
   ],
-  "fires_in_high_risk_hours": 28
+  "fires_in_high_risk_hours": 31,
+  "sensor_scale": "MQ-2 ve alev sensörleri ham ADC 0–4095 (gerçek maketle aynı)",
+  "firmware_status": [
+   {
+    "status": "GUVENLI",
+    "n": 6253007
+   },
+   {
+    "status": "YUKSEK_RISK",
+    "n": 25224
+   },
+   {
+    "status": "YANGIN",
+    "n": 22229
+   }
+  ]
  },
  "model": {
   "features": [
-   "log_smoke",
-   "smoke_d30",
-   "smoke_d120",
-   "temp_d120",
-   "rh_d120",
+   "smoke_rel",
+   "smoke_rel_60",
+   "smoke_up30",
+   "smoke_up120",
+   "temp_up120",
+   "rh_drop120",
    "flame_20s"
   ],
   "feature_labels": {
-   "log_smoke": "duman seviyesi",
-   "smoke_d30": "dumanın son 30 sn'deki artışı",
-   "smoke_d120": "dumanın son 2 dk'daki artışı",
-   "temp_d120": "sıcaklığın son 2 dk'daki artışı",
-   "rh_d120": "nemin son 2 dk'daki değişimi",
-   "flame_20s": "son 20 sn'de alev görülmesi"
+   "smoke_rel": "dumanın son 30 dk'daki tabanına göre yüksekliği",
+   "smoke_rel_60": "dumanın son 1 dk boyunca tabanın üstünde kalması",
+   "smoke_up30": "dumanın son 30 sn'deki artışı",
+   "smoke_up120": "dumanın son 2 dk'daki artışı",
+   "temp_up120": "sıcaklığın son 2 dk'daki artışı",
+   "rh_drop120": "nemin son 2 dk'daki düşüşü",
+   "flame_20s": "son 20 sn'de alevin görüldüğü ölçümlerin payı"
   },
   "mean": [
-   4.94665,
-   4.66122,
-   21.64234,
-   0.1026,
-   -0.08094,
-   0.19639
+   141.38542,
+   118.43945,
+   11.3631,
+   29.78745,
+   0.13038,
+   1.16529,
+   0.03809
   ],
   "scale": [
-   0.68564,
-   50.83145,
-   125.47469,
-   0.62956,
-   1.13024,
-   0.96712
+   494.25767,
+   472.42107,
+   50.07635,
+   143.23769,
+   0.28055,
+   2.14695,
+   0.19066
   ],
   "coef": [
-   2.671839952468872,
-   0.3655799925327301,
-   -0.8883299827575684,
-   3.145740032196045,
-   -0.40112000703811646,
-   0.6411799788475037
+   1.2935899496078491,
+   1.4074100255966187,
+   0.3435699939727783,
+   0.05380000174045563,
+   1.2503199577331543,
+   -0.14277000725269318,
+   1.1529699563980103
   ],
-  "intercept": -3.73208,
-  "threshold": 0.79,
+  "intercept": -5.1564,
+  "threshold": 0.94,
   "confirm_samples": 2,
   "train_period": [
    "2025-12-07",
@@ -140,364 +162,290 @@
    "2026-09-06",
    "2026-12-06"
   ],
-  "auc": 0.9971
+  "auc": 0.9937
  },
  "evaluation": {
   "yavru": {
-   "fires": 46,
-   "detected": 46,
+   "fires": 45,
+   "detected": 45,
    "missed": 0,
-   "median_delay_s": 15.0,
-   "p90_delay_s": 27.5,
-   "false_alarms": 23,
-   "false_alarms_per_day": 0.253,
+   "median_delay_s": 60.0,
+   "p90_delay_s": 240.00000000000003,
+   "false_alarms": 0,
+   "false_alarms_per_day": 0.0,
    "days": 91.0
   },
-  "kural": {
-   "fires": 46,
-   "detected": 46,
-   "missed": 0,
-   "median_delay_s": 57.5,
-   "p90_delay_s": 97.5,
-   "false_alarms": 24,
-   "false_alarms_per_day": 0.264,
-   "days": 91.0
-  },
-  "median_gain_s": 40.0,
-  "earlier_in": 46,
-  "compared": 46,
-  "yavru_false_alarm_sources": {
-   "egzoz": 10,
-   "toz": 9,
-   "yemek dumanı": 4
-  },
-  "kural_false_alarm_sources": {
-   "toz": 7,
-   "egzoz": 7,
-   "güneş yansıması": 6,
-   "yemek dumanı": 4
-  },
+  "scope": "yalnızca simülasyon; gerçek maketle hız karşılaştırması yapılmaz",
+  "yavru_false_alarm_sources": {},
   "fires": [
    {
-    "start": "2026-09-07 20:32",
-    "ffwi": 37.1,
-    "yavru_s": 20.0,
-    "kural_s": 95.0,
-    "flame_seen": false
-   },
-   {
-    "start": "2026-09-09 02:03",
-    "ffwi": 14.1,
-    "yavru_s": 25.0,
-    "kural_s": 55.0,
+    "start": "2026-09-07 12:53",
+    "ffwi": 41.0,
+    "yavru_s": 50.0,
     "flame_seen": true
    },
    {
-    "start": "2026-09-10 16:00",
-    "ffwi": 9.7,
-    "yavru_s": 20.0,
-    "kural_s": 90.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-09-11 07:26",
-    "ffwi": 7.6,
-    "yavru_s": 15.0,
-    "kural_s": 75.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-09-13 10:02",
-    "ffwi": 13.0,
-    "yavru_s": 15.0,
-    "kural_s": 60.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-09-17 11:21",
-    "ffwi": 15.4,
-    "yavru_s": 10.0,
-    "kural_s": 50.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-09-24 07:28",
-    "ffwi": 14.7,
-    "yavru_s": 20.0,
-    "kural_s": 55.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-09-25 14:59",
-    "ffwi": 12.1,
-    "yavru_s": 15.0,
-    "kural_s": 40.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-09-26 05:52",
-    "ffwi": 11.0,
-    "yavru_s": 15.0,
-    "kural_s": 30.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-09-27 00:09",
-    "ffwi": 4.5,
-    "yavru_s": 10.0,
-    "kural_s": 25.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-09-27 16:04",
-    "ffwi": 19.9,
-    "yavru_s": 30.0,
-    "kural_s": 175.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-09-27 17:04",
-    "ffwi": 17.0,
-    "yavru_s": 15.0,
-    "kural_s": 40.0,
-    "flame_seen": false
-   },
-   {
-    "start": "2026-09-29 06:37",
-    "ffwi": 10.2,
-    "yavru_s": 25.0,
-    "kural_s": 60.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-10-02 01:38",
-    "ffwi": 3.0,
-    "yavru_s": 15.0,
-    "kural_s": 50.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-10-10 17:12",
-    "ffwi": 11.7,
-    "yavru_s": 20.0,
-    "kural_s": 70.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-10-12 08:48",
-    "ffwi": 5.3,
-    "yavru_s": 15.0,
-    "kural_s": 45.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-10-13 18:18",
-    "ffwi": 6.7,
-    "yavru_s": 20.0,
-    "kural_s": 105.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-10-14 19:15",
-    "ffwi": 6.4,
+    "start": "2026-09-07 21:40",
+    "ffwi": 37.2,
     "yavru_s": 35.0,
-    "kural_s": 135.0,
-    "flame_seen": false
-   },
-   {
-    "start": "2026-10-14 23:08",
-    "ffwi": 10.1,
-    "yavru_s": 15.0,
-    "kural_s": 40.0,
     "flame_seen": true
    },
    {
-    "start": "2026-10-17 16:56",
-    "ffwi": 28.2,
-    "yavru_s": 15.0,
-    "kural_s": 60.0,
-    "flame_seen": false
-   },
-   {
-    "start": "2026-10-18 17:58",
-    "ffwi": 7.9,
-    "yavru_s": 20.0,
-    "kural_s": 70.0,
+    "start": "2026-09-08 17:59",
+    "ffwi": 18.8,
+    "yavru_s": 115.0,
     "flame_seen": true
    },
    {
-    "start": "2026-10-23 23:23",
-    "ffwi": 4.2,
-    "yavru_s": 10.0,
-    "kural_s": 45.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-10-25 13:45",
-    "ffwi": 9.1,
-    "yavru_s": 30.0,
-    "kural_s": 75.0,
-    "flame_seen": false
-   },
-   {
-    "start": "2026-10-26 23:56",
-    "ffwi": 5.4,
-    "yavru_s": 20.0,
-    "kural_s": 40.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-10-29 22:09",
-    "ffwi": 1.7,
-    "yavru_s": 15.0,
-    "kural_s": 35.0,
-    "flame_seen": false
-   },
-   {
-    "start": "2026-11-01 06:43",
-    "ffwi": 1.3,
-    "yavru_s": 15.0,
-    "kural_s": 80.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-11-03 13:43",
-    "ffwi": 9.2,
-    "yavru_s": 15.0,
-    "kural_s": 60.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-11-05 18:04",
-    "ffwi": 24.4,
-    "yavru_s": 20.0,
-    "kural_s": 70.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-11-05 20:21",
-    "ffwi": 28.3,
-    "yavru_s": 15.0,
-    "kural_s": 40.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-11-05 21:32",
-    "ffwi": 21.9,
-    "yavru_s": 15.0,
-    "kural_s": 25.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-11-07 16:29",
-    "ffwi": 25.5,
-    "yavru_s": 20.0,
-    "kural_s": 100.0,
-    "flame_seen": false
-   },
-   {
-    "start": "2026-11-08 08:50",
-    "ffwi": 27.4,
-    "yavru_s": 15.0,
-    "kural_s": 75.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-11-10 19:55",
-    "ffwi": 1.0,
-    "yavru_s": 20.0,
-    "kural_s": 70.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-11-11 12:39",
-    "ffwi": 3.6,
-    "yavru_s": 15.0,
-    "kural_s": 35.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-11-15 19:06",
-    "ffwi": 1.9,
-    "yavru_s": 35.0,
-    "kural_s": 70.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-11-17 03:26",
-    "ffwi": 2.3,
-    "yavru_s": 15.0,
-    "kural_s": 20.0,
-    "flame_seen": false
-   },
-   {
-    "start": "2026-11-20 21:23",
-    "ffwi": 2.2,
-    "yavru_s": 20.0,
-    "kural_s": 30.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-11-23 00:05",
-    "ffwi": 7.2,
-    "yavru_s": 20.0,
-    "kural_s": 75.0,
-    "flame_seen": true
-   },
-   {
-    "start": "2026-11-23 22:12",
-    "ffwi": 11.0,
-    "yavru_s": 10.0,
-    "kural_s": 55.0,
-    "flame_seen": false
-   },
-   {
-    "start": "2026-11-25 21:58",
-    "ffwi": 9.9,
-    "yavru_s": 20.0,
-    "kural_s": 120.0,
-    "flame_seen": false
-   },
-   {
-    "start": "2026-11-27 17:13",
+    "start": "2026-09-10 09:50",
     "ffwi": 2.9,
-    "yavru_s": 30.0,
-    "kural_s": 55.0,
+    "yavru_s": 280.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-09-15 22:17",
+    "ffwi": 2.1,
+    "yavru_s": 80.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-09-17 14:04",
+    "ffwi": 21.8,
+    "yavru_s": 95.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-09-23 17:01",
+    "ffwi": 10.8,
+    "yavru_s": 45.0,
     "flame_seen": false
    },
    {
-    "start": "2026-11-28 18:26",
-    "ffwi": 7.3,
-    "yavru_s": 25.0,
-    "kural_s": 90.0,
+    "start": "2026-09-29 11:51",
+    "ffwi": 5.0,
+    "yavru_s": 40.0,
     "flame_seen": true
    },
    {
-    "start": "2026-11-29 15:16",
-    "ffwi": 14.6,
-    "yavru_s": 15.0,
-    "kural_s": 55.0,
+    "start": "2026-10-01 06:35",
+    "ffwi": 4.5,
+    "yavru_s": 60.0,
     "flame_seen": true
    },
    {
-    "start": "2026-11-30 20:16",
-    "ffwi": 35.5,
-    "yavru_s": 25.0,
-    "kural_s": 55.0,
+    "start": "2026-10-02 18:16",
+    "ffwi": 27.6,
+    "yavru_s": 55.0,
     "flame_seen": true
    },
    {
-    "start": "2026-12-02 19:16",
+    "start": "2026-10-03 12:56",
+    "ffwi": 4.2,
+    "yavru_s": 50.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-10-03 22:17",
+    "ffwi": 7.8,
+    "yavru_s": 300.0,
+    "flame_seen": false
+   },
+   {
+    "start": "2026-10-04 15:15",
+    "ffwi": 13.2,
+    "yavru_s": 80.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-10-05 01:51",
+    "ffwi": 6.3,
+    "yavru_s": 80.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-10-05 06:56",
+    "ffwi": 7.5,
+    "yavru_s": 55.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-10-07 00:26",
+    "ffwi": 4.9,
+    "yavru_s": 110.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-10-08 15:11",
+    "ffwi": 14.1,
+    "yavru_s": 50.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-10-08 21:29",
+    "ffwi": 3.9,
+    "yavru_s": 135.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-10-12 14:53",
+    "ffwi": 19.8,
+    "yavru_s": 80.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-10-12 20:33",
+    "ffwi": 9.4,
+    "yavru_s": 55.0,
+    "flame_seen": false
+   },
+   {
+    "start": "2026-10-13 14:48",
+    "ffwi": 20.9,
+    "yavru_s": 80.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-10-15 20:55",
+    "ffwi": 1.6,
+    "yavru_s": 60.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-10-16 05:25",
     "ffwi": 4.8,
-    "yavru_s": 15.0,
-    "kural_s": 35.0,
+    "yavru_s": 45.0,
     "flame_seen": true
    },
    {
-    "start": "2026-12-05 03:20",
-    "ffwi": 5.9,
-    "yavru_s": 15.0,
-    "kural_s": 60.0,
+    "start": "2026-10-17 22:04",
+    "ffwi": 15.2,
+    "yavru_s": 55.0,
+    "flame_seen": false
+   },
+   {
+    "start": "2026-10-19 01:45",
+    "ffwi": 4.0,
+    "yavru_s": 40.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-10-25 17:31",
+    "ffwi": 5.7,
+    "yavru_s": 40.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-10-29 21:58",
+    "ffwi": 1.0,
+    "yavru_s": 40.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-11-05 20:05",
+    "ffwi": 28.3,
+    "yavru_s": 370.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-11-08 16:23",
+    "ffwi": 41.5,
+    "yavru_s": 45.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-11-08 20:26",
+    "ffwi": 26.7,
+    "yavru_s": 35.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-11-10 15:16",
+    "ffwi": 3.4,
+    "yavru_s": 225.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-11-11 01:13",
+    "ffwi": 1.8,
+    "yavru_s": 250.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-11-12 04:41",
+    "ffwi": 3.2,
+    "yavru_s": 85.0,
+    "flame_seen": false
+   },
+   {
+    "start": "2026-11-14 18:41",
+    "ffwi": 1.0,
+    "yavru_s": 40.0,
+    "flame_seen": false
+   },
+   {
+    "start": "2026-11-16 13:06",
+    "ffwi": 6.7,
+    "yavru_s": 60.0,
+    "flame_seen": false
+   },
+   {
+    "start": "2026-11-20 15:56",
+    "ffwi": 12.6,
+    "yavru_s": 110.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-11-24 02:42",
+    "ffwi": 3.8,
+    "yavru_s": 105.0,
+    "flame_seen": false
+   },
+   {
+    "start": "2026-11-26 09:30",
+    "ffwi": 6.9,
+    "yavru_s": 40.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-11-28 21:00",
+    "ffwi": 3.8,
+    "yavru_s": 280.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-11-30 01:51",
+    "ffwi": 7.8,
+    "yavru_s": 75.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-11-30 13:30",
+    "ffwi": 17.5,
+    "yavru_s": 55.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-12-01 01:37",
+    "ffwi": 31.7,
+    "yavru_s": 55.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-12-01 18:12",
+    "ffwi": 17.4,
+    "yavru_s": 115.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-12-01 20:40",
+    "ffwi": 11.3,
+    "yavru_s": 100.0,
+    "flame_seen": true
+   },
+   {
+    "start": "2026-12-02 03:27",
+    "ffwi": 7.2,
+    "yavru_s": 55.0,
     "flame_seen": true
    }
   ]

@@ -128,12 +128,16 @@ export function answerModelQuestion(text, summary, now = new Date()) {
   const pct = Math.round(prob * 100);
   const verdict = prob >= model.threshold ? 'yüksek riskli bir saat olarak işaretliyor' : 'yüksek riskli saat eşiğinin altında görüyor';
   const why = explain(model, temperature, humidity, hour, month);
-  const rule = temperature > 45 ? 'kırmızı' : (temperature >= 35 || humidity < 25) ? 'sarı' : 'yeşil';
+  // Maketin kodundaki kural (duman temiz havada, alev yok): sıcaklık > 40 °C ya da risk skoru > 50 → YÜKSEK RİSK
+  const amap = (x, a, b, c, d) => Math.trunc(((x - a) * (d - c)) / (b - a)) + c;
+  const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
+  const risk = Math.trunc(amap(clamp(Math.trunc(humidity), 15, 80), 80, 15, 0, 100) * 0.3 + amap(clamp(Math.trunc(temperature), 20, 50), 20, 50, 0, 100) * 0.3);
+  const rule = temperature > 40 || risk > 50 ? `YÜKSEK RİSK (mavi LED) derdi; risk skoru ${risk}` : `GÜVENLİ derdi; risk skoru ${risk}`;
 
   return [
     `${MONTH_NAMES[month - 1]}, saat ${String(hour).padStart(2, '0')}:00, ${Math.round(temperature)} °C ve %${Math.round(humidity)} nem için model yüksek yangın hava riski olasılığını %${pct} buluyor ve bu saati ${verdict}.`,
     `Sonucu en çok ${why.text} ${why.raises ? 'yukarı çekiyor' : 'aşağı çekiyor'}.`,
-    `Maketin sabit eşik kuralı bu değerlerde ${rule} yanardı.`,
+    `Maket bu değerlerde ${rule}.`,
     assumed.length ? `Belirtmediğin için ${assumed.join(', ')} kabul ettim.` : '',
     'Not: model rüzgârı bilmiyor; rüzgârlı bir günde gerçek risk daha yüksek olabilir.',
   ].filter(Boolean).join(' ');

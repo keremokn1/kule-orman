@@ -14,10 +14,12 @@
     <a class="lv-brand" href="../">K.U.L.E. <span>CANLI</span></a>
     <div class="lv-status" id="status" role="status" aria-live="polite"><i></i><span>Maket bağlı değil</span></div>
     <div class="lv-actions">
-      <button class="lv-btn lv-btn--primary" id="connect" type="button">Maketi bağla</button>
+      <button class="lv-btn lv-btn--primary" id="tbConnect" type="button">ThingsBoard (Wi-Fi)</button>
+      <button class="lv-btn" id="connect" type="button">USB ile bağla</button>
       <button class="lv-btn" id="demo" type="button">Deneme verisi</button>
       <button class="lv-btn" id="sound" type="button" aria-pressed="false">Sesli alarm: kapalı</button>
       <button class="lv-btn" id="full" type="button">Tam ekran</button>
+      <a class="lv-btn" href="../simulasyon/">Simülasyon / öngörü ↗</a>
     </div>
   </header>
 
@@ -25,17 +27,17 @@
 
   <main class="lv-main">
     <section class="lv-level" id="levelBox" aria-live="assertive">
-      <span class="lv-micro">MAKETİN KARARI</span>
+      <span class="lv-micro">MAKETİN KARARI <span class="lv-badge" id="srcBadge" hidden></span></span>
       <strong id="levelName">Veri bekleniyor</strong>
-      <p id="levelReason">Maketi USB ile bilgisayara takın ve "Maketi bağla"ya basın.</p>
+      <p id="levelReason">"ThingsBoard (Wi-Fi)" ile maketin buluta gönderdiği veriyi izleyin ya da maketi USB ile takıp "USB ile bağla"ya basın.</p>
       <small id="levelSource"></small>
     </section>
 
     <section class="lv-tiles">
-      <article class="lv-tile" id="tTemp"><span class="lv-micro">SICAKLIK · DHT22</span><b><span class="v">–</span><small>°C</small></b><canvas aria-hidden="true"></canvas><em>Sarı ≥ 35 · Kırmızı &gt; 45</em></article>
-      <article class="lv-tile" id="tHum"><span class="lv-micro">BAĞIL NEM · DHT22</span><b><span class="v">–</span><small>%</small></b><canvas aria-hidden="true"></canvas><em>Düşük nem riski artırır</em></article>
-      <article class="lv-tile" id="tSmoke"><span class="lv-micro">DUMAN · MQ-2</span><b><span class="v">–</span><small>ppm</small></b><canvas aria-hidden="true"></canvas><em>Sarı ≥ 300 · Kırmızı &gt; 800</em></article>
-      <article class="lv-tile" id="tFlame"><span class="lv-micro">ALEV · IR SENSÖR</span><b><span class="v">–</span></b><canvas aria-hidden="true"></canvas><em>Alev = Kırmızı</em></article>
+      <article class="lv-tile" id="tTemp"><span class="lv-micro">SICAKLIK · DHT22</span><b><span class="v">–</span><small>°C</small></b><canvas aria-hidden="true"></canvas><em>Yüksek risk &gt; 40 °C</em></article>
+      <article class="lv-tile" id="tHum"><span class="lv-micro">BAĞIL NEM · DHT22</span><b><span class="v">–</span><small>%</small></b><canvas aria-hidden="true"></canvas><em>Düşük nem risk skorunu artırır</em></article>
+      <article class="lv-tile" id="tSmoke"><span class="lv-micro">DUMAN · 2 × MQ-2 (en yüksek)</span><b><span class="v">–</span><small>/ 4095</small></b><canvas aria-hidden="true"></canvas><em>Yüksek risk &gt; 1200 (ham değer)</em></article>
+      <article class="lv-tile" id="tFlame"><span class="lv-micro">ALEV · SOL / SAĞ IR SENSÖR</span><b><span class="v">–</span></b><canvas aria-hidden="true"></canvas><em>Ham değer &lt; 2500 = alev → YANGIN</em></article>
     </section>
 
     <section class="lv-cub" id="cub" aria-live="polite">
@@ -49,30 +51,47 @@
         <path d="M30 72 Q40 76 50 72" stroke="#6b5640" stroke-width="3" fill="none" stroke-linecap="round"/>
       </svg>
       <div class="lv-cub__body">
-        <span class="lv-micro">YAVRU BAYKUŞ · BİLGE'NİN YAVRUSU</span>
+        <span class="lv-micro">YAVRU BAYKUŞ · BİLGE'NİN YAVRUSU <span class="lv-badge">KONSEPT</span></span>
         <p id="cubText">Veri bekliyorum…</p>
         <div class="lv-cub__meter" aria-label="Yangın olasılığı"><i id="cubBar"></i><span id="cubProb">–</span></div>
         <div class="lv-cub__actions">
           <button class="lv-btn" id="cubSession" type="button">Bu oturumu özetle</button>
-          <button class="lv-btn" id="cubYear" type="button">Eğitimimi anlat</button>
+          <button class="lv-btn" id="cubYear" type="button">Eğitimimi ve gerçek veride sınavımı anlat</button>
         </div>
-        <small>Sentetik (simüle edilmiş) maket verisiyle eğitildi; gerçek maket testleriyle doğrulanacak.</small>
+        <small>ÖRNEK SİMÜLASYON / KONSEPT · Sentetik maket verisiyle eğitilmiş bir yorumcu. Alarmı maketin kendisi verir.</small>
       </div>
     </section>
 
     <section class="lv-year" id="year" hidden>
-      <h2>Yavrunun eğitimi <span class="lv-badge">SİMÜLASYON VERİSİ</span></h2>
+      <h2>Yavru nasıl eğitildi? <span class="lv-badge">ÖRNEK SİMÜLASYON / KONSEPT</span></h2>
       <p id="yearText"></p>
+      <p class="lv-note" id="yearData"></p>
+      <h3>Gerçek maket kayıtlarında yavru ne derdi? <span class="lv-badge lv-badge--real">GERÇEK SENSÖR VERİSİ</span></h3>
       <div class="lv-scroll"><table class="lv-table">
-        <thead><tr><th></th><th>Yakalanan yangın</th><th>Ortanca fark etme süresi</th><th>%90 fark etme süresi</th><th>Boşa alarm / ay</th></tr></thead>
+        <thead><tr><th>Gerçek ölçüm</th><th>Maketin YANGIN dediği olay</th><th>Yavrunun da "yangın başlangıcı" dediği</th><th>Maket risk görmezken yavrunun "yangın" dediği</th></tr></thead>
         <tbody id="yearRows"></tbody>
       </table></div>
-      <p class="lv-note" id="yearData"></p>
+      <p class="lv-note" id="realNote"></p>
     </section>
 
     <section class="lv-log">
       <h2>Olay kaydı</h2>
       <ol id="log"></ol>
+    </section>
+
+    <section class="lv-hist" id="hist" aria-labelledby="histTitle">
+      <div class="lv-hist__head">
+        <h2 id="histTitle">Gerçek geçmiş <span class="lv-badge lv-badge--real">GERÇEK SENSÖR VERİSİ · THINGSBOARD</span></h2>
+        <div class="lv-hist__actions">
+          <button class="lv-btn" id="histReload" type="button">Yenile</button>
+          <button class="lv-btn" id="histCsv" type="button">CSV indir</button>
+        </div>
+      </div>
+      <p class="lv-note" id="histSummary"></p>
+      <div class="lv-chips" id="histChips" role="group" aria-label="Zaman aralığı"></div>
+      <p id="histState" class="lv-hist__state">Yükleniyor…</p>
+      <div class="lv-hist__charts" id="histCharts"><div class="lv-tip" id="histTip" hidden></div></div>
+      <p class="lv-note">Bu grafiklerdeki her nokta maketteki ESP32'nin ThingsBoard'a gönderdiği gerçek bir ölçümdür; hiçbir değer üretilmemiş ya da düzeltilmemiştir. Maket kapalıyken en son test oturumu gösterilir.</p>
     </section>
   </main>
 

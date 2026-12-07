@@ -11,7 +11,7 @@ import { TB, tbToken as tbLogin, tbTimeseries } from './tb-client.js';
 import { createBuffer, features, probability, judge, sessionSummary, yearSummary, evaluateReal } from './yavru.js';
 
 const $ = (s) => document.querySelector(s);
-const LEVEL_TEXT = { green: 'NORMAL', yellow: 'DİKKAT', red: 'ALARM' };
+const LEVEL_TEXT = { green: 'GÜVENLİ', yellow: 'YÜKSEK RİSK', red: 'YANGIN' };  // maketin kendi durum adları
 const LEVEL_LED = { green: 'Kulede yeşil LED · GÜVENLİ', yellow: 'Kulede mavi LED · YÜKSEK RİSK', red: 'Kulede kırmızı LED + siren · YANGIN' };
 const HISTORY = 90;  // her karo son 90 ölçümü çizer
 
@@ -121,8 +121,9 @@ function show(r) {
 setInterval(() => {
   if (!state.last) return;
   const s = (performance.now() - state.last) / 1000;
-  $('#lastSeen').textContent = `Son veri ${s < 1 ? 'az önce' : s.toFixed(0) + ' sn önce'}`;
-  if (state.source && s > (state.source === 'tb' ? 10 : 5)) setStatus(state.source === 'tb' ? 'ThingsBoard\'dan veri gelmiyor: maket açık ve Wi-Fi\'ye bağlı mı?' : 'Veri gelmiyor: kabloyu ve maketi kontrol edin', 'warn');
+  const ago = s < 1 ? 'az önce' : s < 90 ? `${s.toFixed(0)} sn önce` : s < 5400 ? `${Math.round(s / 60)} dk önce` : s < 172800 ? `${Math.round(s / 3600)} saat önce` : `${Math.round(s / 86400)} gün önce`;
+  $('#lastSeen').textContent = `Son ölçüm ${ago}`;
+  if (state.source && s > (state.source === 'tb' ? 10 : 5)) setStatus(state.source === 'tb' ? `ThingsBoard bağlı · maketin son ölçümü ${ago} (maket kapalı ya da Wi-Fi'ye bağlı değil)` : 'Veri gelmiyor: kabloyu ve maketi kontrol edin', 'warn');
   else if (state.source === 'usb') setStatus('Maket USB ile bağlı · canlı', 'ok');
   else if (state.source === 'tb') setStatus('ThingsBoard · canlı', 'ok');
 }, 500);
@@ -384,11 +385,9 @@ function tbApply(data) {
   tb.lastTs = tb.flat.__ts;
   const r = fromObject(tb.flat);
   if (!r) return;
-  const age = (Date.now() - tb.flat.__ts) / 1000;
-  if (age > 60) {
-    setStatus(`ThingsBoard bağlı · son ölçüm ${new Date(tb.flat.__ts).toLocaleString('tr-TR')} (maket şu an kapalı olabilir)`, 'warn');
-  }
+  const age = Math.max(0, (Date.now() - tb.flat.__ts) / 1000);
   show(r);
+  state.last = performance.now() - age * 1000;   // "son ölçüm" ölçümün kendi zamanına göre
   hist.addLive(tb.flat);
 }
 

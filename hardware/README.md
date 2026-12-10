@@ -23,11 +23,11 @@ Her kablo, hangi sensöre ya da LED'e gittiğini gösteren bantla etiketlendi (A
 | MQ-2 duman · Bölge 2 | AO | GPIO35 | `PIN_SMOKE_2` | 5 V | analog, ADC1 |
 | IR alev sensörü · Sol | AO | GPIO32 | `PIN_FLAME_1` | 3,3 V | analog, ADC1 |
 | IR alev sensörü · Sağ | AO | GPIO33 | `PIN_FLAME_2` | 3,3 V | analog, ADC1 |
-| DHT22 sıcaklık + nem | DATA | GPIO4 | `PIN_DHT` | 3,3 V | dijital |
+| DHT22 sıcaklık + nem (3 pinli modül) | DATA | GPIO4 | `PIN_DHT` | 3,3 V | dijital. DATA hattının pull-up direnci modül kartında hazır |
 | Yeşil LED | anot, 220 Ω ile | GPIO19 | `PIN_LED_GREEN` | pinden | GÜVENLİ |
 | Mavi LED | anot, 220 Ω ile | GPIO22 | `PIN_LED_BLUE` | pinden | YÜKSEK RİSK |
 | Kırmızı LED | anot, 220 Ω ile | GPIO23 | `PIN_LED_RED` | pinden | YANGIN |
-| Aktif buzzer | I/O | GPIO18 | `PIN_BUZZER` | 3,3 V | siren (kod yalnızca açıp kapatıyor, ton üretmiyor) |
+| Aktif buzzer modülü (3 pin) | I/O | GPIO18 | `PIN_BUZZER` | 3,3 V | siren. Kartındaki transistör buzzerı sürer, ESP32 pini yalnızca kontrol sinyali verir. Kod HIGH ile çalıştırıyor |
 
 Neden ADC1 pinleri? ESP32'de Wi-Fi açıkken ADC2 pinleri analog okuma yapamaz. Wi-Fi sürekli açık olduğu için dört analog sensörün hepsi ADC1'e (GPIO32–35) bağlandı.
 
@@ -43,12 +43,12 @@ Fiyatlar 10 Aralık 2026'da Türkiye'deki elektronik mağazalarından bakılan K
 | DHT22 sıcaklık ve nem sensörü | 1 | 90–95 TL | [Robotistan](https://www.robotistan.com/dht22-sicaklik-ve-nem-sensoru-am2302) |
 | MQ-2 duman ve gaz sensörü kartı | 2 | 75–80 TL | [Motorobit](https://motorobit.com/combustible-gas-and-cigarette-smoke-sensor-card-mq-2), [Robotistan](https://www.robotistan.com/flammable-gas-and-smoke-sensor-board-mq-2) |
 | IR alev sensörü kartı | 2 | ~30 TL | [Motorobit](https://motorobit.com/fire-sensor-flame-sensor) |
-| Aktif buzzer | 1 | ~9 TL | [Robotistan](https://www.robotistan.com/huaneng-tmb12a05-5v-active-buzzer-12mm-en) |
+| Aktif buzzer modülü, 3 pin (VCC, GND, I/O; kartında sürücü transistör) | 1 | fiyatına bakılmadı | – |
 | LED (yeşil, mavi, kırmızı) + 220 Ω direnç | 3 + 3 | birkaç TL | tahmini |
 | Breadboard, 830 delik | 1 | ~39 TL | [SAMM](https://market.samm.com/en/breadboard-830-point-en) |
 | Jumper kablo, 40'lı paket | 2–3 | 25–36 TL | [Direnc.net](https://www.direnc.net/jumper-kablo) |
 
-**Elektronik toplamı: yaklaşık 650–800 TL.** Strafor, keçe, yapıştırıcı ve maketin süs malzemeleri bu toplama dahil değil.
+**Elektronik toplamı: yaklaşık 650–800 TL** (buzzer modülü hariç). Strafor, keçe, yapıştırıcı ve maketin süs malzemeleri bu toplama dahil değil.
 
 ## Test kayıtları
 
@@ -111,10 +111,24 @@ sıcaklık : 20 °C → 0, 50 °C → 100
 alev görülürse risk = 95
 ```
 
-Risk skoru 50'yi geçerse YÜKSEK RİSK. Duman temiz havadayken (duman puanı 0), nem %15'e inse ve sıcaklık 40 °C olsa bile skor en fazla 49 olur. Yani **nem tek başına alarm vermez**; düşük nem, duman ya da sıcaklıkla birlikteyken alarmı hızlandırır. Gerçek kayıtlarda alev dışındaki en yüksek risk skoru 62'ydi ve dumandan geliyordu.
+Risk skoru 50'yi geçerse (> 50) YÜKSEK RİSK. Duman temiz havadayken (duman puanı 0), nem %15'e inse ve sıcaklık 40 °C olsa bile skor **en fazla 49** olur. Kâğıt üzerinde hesap 50 çıkıyor; kodda 49 çıkmasının nedeni Arduino'nun `map()` fonksiyonunun tam sayıyla çalışması:
+
+- sıcaklık puanı: `map(40, 20, 50, 0, 100)` = (40 − 20) × 100 / 30 = 2000 / 30 = **66** (66,67'nin küsuratı atılır)
+- kuruluk puanı: `map(15, 80, 15, 0, 100)` = **100**
+- risk: `(int)(0 × 0,4 + 100 × 0,3 + 66 × 0,3)` = `(int)(49,8)` = **49** (yine küsurat atılır)
+
+Bu bir sınır durumu: kâğıttaki hesapla bile skor 50'de kalır ve kural "50'den büyük" olduğu için alarm yine yok. Sıcaklık 40,0 °C'yi geçtiği anda da zaten "sıcaklık > 40" kuralı devreye girer. Yani **nem tek başına alarm vermez**: düşük nem, duman ya da sıcaklıkla birlikteyken alarmı hızlandırır. Gerçek kayıtlarda alev dışındaki en yüksek risk skoru 62'ydi ve dumandan geliyordu.
 
 ### 5 V / 3,3 V uyarısı
 
 MQ-2'ler breadboard'un 5 V'luk yarısından besleniyor, çünkü ısıtıcıları 5 V ister. Analog çıkışları (AO) ise doğrudan ESP32'nin GPIO34 ve GPIO35 pinlerine gidiyor. 5 V ile beslenen bir MQ-2'nin analog çıkışı yoğun dumanda 3,3 V'u geçebilir; ESP32'nin girişleri 3,3 V'tan yüksek gerilim için tasarlanmamıştır. Testlerdeki en yüksek duman değeri 3437 (tavan 4095), yani bu testlerde tavana dayanılmadı. Kalıcı bir kurulumda AO hattına bir gerilim bölücü koymak güvenli olur: AO → 10 kΩ → ESP32 pini → 15 kΩ → GND. Çıkış = 5 V × 15 / (10 + 15) = 3,0 V, yani en kötü durumda bile 3,3 V'un altında kalır. Bölücü okunan değerleri 0,6 ile çarptığı için koddaki 1200 eşiği de yeniden ayarlanmalıdır.
 
 Alev sensörleri, DHT22 ve buzzer 3,3 V'luk yarıdan besleniyor; çıkışları ESP32'nin gerilim aralığında kalıyor.
+
+## Olası iyileştirmeler
+
+- **Alev için onay (debounce):** Şu an tek bir okuma 2500'ün altına inince alarm veriliyor. Alarm için art arda 2–3 okumanın eşiğin altında olması beklenebilir. Okuma 0,5 sn'de bir yapıldığı için bu alarmı en fazla 0,5–1 sn geciktirir; buna karşılık tek okumalık parazitler ve anlık yansımalar elenir.
+- **Alev için iki eşik (histerezis):** Alarma girmek için < 2500, alarmdan çıkmak için > 2700 gibi iki ayrı eşik. Değer eşiğin hemen çevresinde gidip gelirken alarmın sürekli açılıp kapanmasını önler. Gerçek kayıtlarda alev olan ve olmayan ölçümler arasındaki boşluk dar (2458 ile 2631 arası) olduğu için bu iki öneri en çok burada işe yarar.
+- **MQ-2 çıkışına gerilim bölücü:** Yukarıdaki 5 V / 3,3 V uyarısına bakın.
+- **Duman eşiğini sabit değil, tabana göre belirlemek:** Her MQ-2'nin temiz havadaki değeri farklı (kayıtlarda Bölge 1 ortanca 319, Bölge 2 ortanca 229) ve açılıştan sonra birkaç dakika değişiyor. Açılıştan sonraki ilk dakikaların ortalamasını taban alıp "tabanın X katı" gibi bir eşik kullanmak iki sensörü eşit hassasiyete getirir.
+

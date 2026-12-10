@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-10T19:54+03:00",
+ "generated_at": "2026-12-10T20:01+03:00",
  "location": {
   "name": "Manavgat, Antalya",
   "lat": 36.79,
@@ -42,12 +42,12 @@
   "top_reasons": {}
  },
  "now": {
-  "ts": "2026-12-10T19:00:00",
-  "ffwi": 5.64,
+  "ts": "2026-12-10T20:00:00",
+  "ffwi": 5.16,
   "band": "Düşük",
-  "temperature_c": 10.0,
-  "humidity_pct": 50,
-  "wind_kmh": 5.4
+  "temperature_c": 9.0,
+  "humidity_pct": 53,
+  "wind_kmh": 5.0
  },
  "next7": [
   {
@@ -1050,7 +1050,7 @@
    "2025-01-01",
    "2026-12-10"
   ],
-  "test_rows": 17012,
+  "test_rows": 17013,
   "base_rate": 0.0183,
   "metrics": {
    "precision": 0.23,

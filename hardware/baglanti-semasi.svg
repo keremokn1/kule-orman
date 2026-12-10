@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640" font-family="DejaVu Sans, Arial, sans-serif">
+  <title>K.U.L.E. maketi bağlantı şeması (sinyal hatları firmware/kule_esp32/kule_esp32.ino'daki pin tanımlarından)</title>
+  <rect width="1000" height="640" fill="#ffffff"/>
+  <style>
+    .box{fill:#f7f7f4;stroke:#2b2b2b;stroke-width:1.6}
+    .esp{fill:#1f2a24;stroke:#1f2a24}
+    .t{font-size:14px;fill:#1d1d1d}
+    .s{font-size:12px;fill:#555}
+    .pin{font-size:12px;fill:#f4f1e8;font-family:DejaVu Sans Mono, monospace}
+    .w{fill:none;stroke-width:2.4}
+    .lbl{font-size:11px;fill:#333;font-family:DejaVu Sans Mono, monospace}
+  </style>
+
+  <text x="24" y="34" font-size="20" font-weight="600" fill="#1d1d1d">K.U.L.E. · ESP32 bağlantı şeması</text>
+  <text x="24" y="56" class="s">Sinyal pinleri maketin kodundan (firmware/kule_esp32). Her modülün VCC ve GND'si ortak hatlara bağlanır.</text>
+
+  <!-- ESP32 -->
+  <rect x="400" y="110" width="200" height="400" rx="10" class="esp"/>
+  <text x="500" y="140" text-anchor="middle" font-size="16" font-weight="600" fill="#f4f1e8">ESP32</text>
+  <text x="500" y="158" text-anchor="middle" font-size="11" fill="#b9c4bd">geliştirme kartı · Wi-Fi</text>
+  <!-- sol pinler -->
+  <g class="pin">
+    <text x="410" y="214">GPIO34 (ADC1)</text>
+    <text x="410" y="284">GPIO35 (ADC1)</text>
+    <text x="410" y="354">GPIO32 (ADC1)</text>
+    <text x="410" y="424">GPIO33 (ADC1)</text>
+    <text x="590" y="194" text-anchor="end">GPIO4</text>
+    <text x="590" y="264" text-anchor="end">GPIO19</text>
+    <text x="590" y="324" text-anchor="end">GPIO22</text>
+    <text x="590" y="384" text-anchor="end">GPIO23</text>
+    <text x="590" y="454" text-anchor="end">GPIO18</text>
+    <text x="500" y="494" text-anchor="middle">3V3 · 5V(VIN) · GND</text>
+  </g>
+
+  <!-- Sol: analog sensörler -->
+  <g>
+    <rect x="40" y="180" width="230" height="56" rx="8" class="box"/>
+    <text x="54" y="204" class="t">MQ-2 duman · Bölge 1</text>
+    <text x="54" y="224" class="s">AO (analog) · eşik &gt; 1200</text>
+    <path d="M270 210 H400" class="w" stroke="#e76624"/>
+    <text x="335" y="202" text-anchor="middle" class="lbl">AO</text>
+
+    <rect x="40" y="250" width="230" height="56" rx="8" class="box"/>
+    <text x="54" y="274" class="t">MQ-2 duman · Bölge 2</text>
+    <text x="54" y="294" class="s">AO (analog) · eşik &gt; 1200</text>
+    <path d="M270 280 H400" class="w" stroke="#e76624"/>
+    <text x="335" y="272" text-anchor="middle" class="lbl">AO</text>
+
+    <rect x="40" y="320" width="230" height="56" rx="8" class="box"/>
+    <text x="54" y="344" class="t">IR alev sensörü · Sol</text>
+    <text x="54" y="364" class="s">AO (analog) · &lt; 2500 = alev</text>
+    <path d="M270 350 H400" class="w" stroke="#c0392b"/>
+    <text x="335" y="342" text-anchor="middle" class="lbl">AO</text>
+
+    <rect x="40" y="390" width="230" height="56" rx="8" class="box"/>
+    <text x="54" y="414" class="t">IR alev sensörü · Sağ</text>
+    <text x="54" y="434" class="s">AO (analog) · &lt; 2500 = alev</text>
+    <path d="M270 420 H400" class="w" stroke="#c0392b"/>
+    <text x="335" y="412" text-anchor="middle" class="lbl">AO</text>
+  </g>
+
+  <!-- Sağ: DHT22 ve çıkışlar -->
+  <g>
+    <rect x="730" y="160" width="230" height="56" rx="8" class="box"/>
+    <text x="744" y="184" class="t">DHT22 sıcaklık + nem</text>
+    <text x="744" y="204" class="s">DATA (dijital) · 2 sn'de bir</text>
+    <path d="M600 190 H730" class="w" stroke="#338ced"/>
+    <text x="665" y="182" text-anchor="middle" class="lbl">DATA</text>
+
+    <rect x="730" y="236" width="230" height="44" rx="8" class="box"/>
+    <circle cx="752" cy="258" r="8" fill="#2fa84f"/>
+    <text x="770" y="263" class="t">Yeşil LED · GÜVENLİ</text>
+    <path d="M600 260 H730" class="w" stroke="#2fa84f"/>
+
+    <rect x="730" y="296" width="230" height="44" rx="8" class="box"/>
+    <circle cx="752" cy="318" r="8" fill="#2a6fdb"/>
+    <text x="770" y="323" class="t">Mavi LED · YÜKSEK RİSK</text>
+    <path d="M600 320 H730" class="w" stroke="#2a6fdb"/>
+
+    <rect x="730" y="356" width="230" height="44" rx="8" class="box"/>
+    <circle cx="752" cy="378" r="8" fill="#d63b3b"/>
+    <text x="770" y="383" class="t">Kırmızı LED · YANGIN</text>
+    <path d="M600 380 H730" class="w" stroke="#d63b3b"/>
+
+    <rect x="730" y="426" width="230" height="44" rx="8" class="box"/>
+    <text x="744" y="453" class="t">Aktif buzzer · siren</text>
+    <path d="M600 450 H730" class="w" stroke="#555"/>
+  </g>
+
+  <!-- Besleme -->
+  <path d="M500 510 V560" class="w" stroke="#1d1d1d"/>
+  <rect x="150" y="560" width="700" height="52" rx="8" fill="#fff6ec" stroke="#e76624"/>
+  <text x="170" y="582" class="t">Besleme: breadboard'daki ortak + ve − hatları</text>
+  <text x="170" y="600" class="s">MQ-2'nin ısıtıcısı 5 V ister. Analog çıkışın ESP32 girişine 3,3 V'u aşmadan geldiğini ölçerek doğrulayın (bkz. README).</text>
+</svg>

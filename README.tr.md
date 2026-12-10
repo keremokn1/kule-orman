@@ -14,7 +14,11 @@ ESP32 tabanlı bir orman yangını erken uyarı maketi ile, aynı mantığı **g
   <a href="https://keremokn1.github.io/kule-orman/"><img src="media/demo.gif" alt="Sitede kaydırdıkça maketin içinde ilerleyen yolculuk: orman girişi, sensör sahası, nehir, mağaradaki ESP32, simülatör ve testler" width="560"></a>
 </p>
 
-## Maket: donanım ve gerçek veri akışı
+## Donanım
+
+<img src="hardware/foto/maket-kablolama.jpg" alt="Maketin altındaki ESP32 ve sensör kabloları" width="420">
+
+Bağlantı şeması, malzeme listesi ve maliyet, test kayıtları ve kalibrasyon notları: **[hardware/README.md](hardware/README.md)**.
 
 - **ESP32** · **DHT22** (sıcaklık, nem) · **2 × MQ-2** (bölge 1 ve 2 duman, ham ADC 0–4095) · **2 × kızılötesi alev sensörü** (sol, sağ; ham değer 2500'ün altı = alev) · yeşil, mavi, kırmızı LED · buzzer (siren).
 - Sensörler 0,5 sn'de bir okunur; karar maketin kendisinde verilir: **YANGIN** (alev), **YÜKSEK RİSK** (duman > 1200, sıcaklık > 40 °C ya da risk skoru > 50), **GÜVENLİ**. Kod: `firmware/kule_esp32/kule_esp32.ino` (Wi-Fi şifresi ve cihaz anahtarı `secrets.h`'de, GitHub'a gitmez).
@@ -92,7 +96,7 @@ Maketin gerçek kayıtları birkaç test oturumundan ibaret (4 oturum, 1.463 öl
 
 Simülasyonun hiç görmediği son 91 gününde 45 simüle yangının 45 tanesini fark etti, yangın yokken 0 kez "yangın" dedi. Bu sayılar yalnızca simülasyonun kendi varsayımlarını ölçer; maketle hız karşılaştırması **yapılmaz**.
 
-**Gerçek veride sınav:** canlı sayfadaki "Eğitimimi ve gerçek veride sınavımı anlat" düğmesi, yavruyu ThingsBoard'daki bütün gerçek kayıtların üzerinden tarayıcıda geçirir ve maketin kendi kararıyla karşılaştırır. 7 Aralık itibarıyla: maket 27 kez alev gördü ve YANGIN dedi; bu kısa alev testlerinde kalıcı duman ve ısınma olmadığı için yavru hiçbirinde "yangın başlangıcı" demedi, maketin GÜVENLİ dediği anlarda da boşa "yangın" demedi. İlk sürüm gerçek veride nem dalgalanmalarında boşa alarm veriyordu; simülasyona gerçek maketteki gibi nem dalgalanmaları eklenip yeniden eğitildi. Gerçek veri simülasyonun eksiğini böyle gösterdi.
+**Gerçek veride sınav:** canlı sayfadaki "Eğitimimi ve gerçek veride sınavımı anlat" düğmesi, yavruyu ThingsBoard'daki bütün gerçek kayıtların üzerinden tarayıcıda geçirir ve maketin kendi kararıyla karşılaştırır. 7 Aralık itibarıyla: maket 24 kez alev gördü ve YANGIN dedi; bu kısa alev testlerinde kalıcı duman ve ısınma olmadığı için yavru hiçbirinde "yangın başlangıcı" demedi, maketin GÜVENLİ dediği anlarda da boşa "yangın" demedi. İlk sürüm gerçek veride nem dalgalanmalarında boşa alarm veriyordu; simülasyona gerçek maketteki gibi nem dalgalanmaları eklenip yeniden eğitildi. Gerçek veri simülasyonun eksiğini böyle gösterdi.
 
 ## Çalıştırma
 
@@ -127,6 +131,7 @@ tests/           pytest testleri + sentetik test verisi üretici
 data/raw/        ham veri (ay ay JSON, depoda saklanır)
 web/             site (Vite): maket yolculuğu, simülatör, veri bölümü, Bilge
 firmware/        maketin gerçek ESP32 kodu (sırlar secrets.h içinde)
+hardware/        bağlantı şeması, malzeme listesi, test kayıtları, fotoğraflar
 ```
 
 ## Sınırlamalar

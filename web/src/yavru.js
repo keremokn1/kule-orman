@@ -140,16 +140,18 @@ export function evaluateReal(model, rows, { gapMs = 5 * 60 * 1000, confirmMs = 1
       if (on) alarms[alarms.length - 1].end = r.ts;
     } else { since = null; on = false; }
     if (r.status === 'YANGIN') {
-      if (fire && r.ts - fire.end <= 10000) fire.end = r.ts; else { fire = { start: r.ts, end: r.ts }; fires.push(fire); }
+      if (fire && r.ts - fire.end <= 10000) fire.end = r.ts; else { fire = { start: r.ts, end: r.ts, flame: false }; fires.push(fire); }
+      if (flame) fire.flame = true;   // panelden yapılan alarm testinde alev yok: sayılmaz
     }
     prev = r.ts;
   }
   const near = (a, b) => a.start <= b.end + tolMs && b.start <= a.end + tolMs;
+  const flameFires = fires.filter((f) => f.flame);
   const riskTs = rows.filter((r) => r.status === 'YANGIN' || r.status === 'YUKSEK_RISK').map((r) => r.ts);
   return {
     readings: rows.length,
-    makerFires: fires.length,
-    agreed: fires.filter((f) => alarms.some((a) => near(a, f))).length,
+    makerFires: flameFires.length,
+    agreed: flameFires.filter((f) => alarms.some((a) => near(a, f))).length,
     cubAlarms: alarms.length,
     cubOnly: alarms.filter((a) => !riskTs.some((t) => t >= a.start - tolMs && t <= a.end + tolMs)).length,
   };

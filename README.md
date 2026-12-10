@@ -14,7 +14,11 @@ An ESP32-based forest-fire early-warning diorama, plus an end-to-end data projec
   <a href="https://keremokn1.github.io/kule-orman/"><img src="media/demo.gif" alt="Scrolling through the site moves the camera through the diorama: forest entrance, sensor field, river, the ESP32 in the cave, simulator and tests" width="560"></a>
 </p>
 
-## The diorama: hardware and real data flow
+## Hardware
+
+<img src="hardware/foto/maket-kablolama.jpg" alt="The ESP32 and sensor wiring under the diorama" width="420">
+
+Wiring diagram, bill of materials with cost, test log and calibration notes (in Turkish): **[hardware/README.md](hardware/README.md)**.
 
 - **ESP32** · **DHT22** (temperature, humidity) · **2 × MQ-2** (smoke in zones 1 and 2, raw ADC 0–4095) · **2 × infrared flame sensors** (left, right; raw value below 2500 = flame) · green, blue, red LEDs · buzzer (siren).
 - Sensors are read every 0.5 s and the decision is made on the diorama itself: **FIRE** (flame), **HIGH RISK** (smoke > 1200, temperature > 40 °C or risk score > 50), **SAFE**. Code: `firmware/kule_esp32/kule_esp32.ino` (Wi-Fi password and device token live in `secrets.h`, never committed).
@@ -52,7 +56,7 @@ The diorama's real records are a few test sessions (4 sessions, 1,463 readings).
 
 On the last 91 simulated days it never saw, it noticed 45 of 45 simulated fires and said "fire" 0 times when there was none. These numbers only measure the simulation's own assumptions; there is **no** speed comparison with the diorama.
 
-**Exam on real data:** the live page button runs the cub over every real ThingsBoard record in the browser and compares it with the diorama's own decision. As of 7 December: the diorama saw a flame 27 times and said FIRE; these short flame tests had no lasting smoke or warming, so the cub called none of them a fire start, and it raised no false "fire" while the diorama said SAFE. The first version raised false alarms on real humidity swings; humidity swings like the real diorama's were added to the simulation and the model was retrained. That is how the real data exposed a gap in the simulation.
+**Exam on real data:** the live page button runs the cub over every real ThingsBoard record in the browser and compares it with the diorama's own decision. As of 7 December: the diorama saw a flame 24 times and said FIRE; these short flame tests had no lasting smoke or warming, so the cub called none of them a fire start, and it raised no false "fire" while the diorama said SAFE. The first version raised false alarms on real humidity swings; humidity swings like the real diorama's were added to the simulation and the model was retrained. That is how the real data exposed a gap in the simulation.
 
 ## Architecture
 
@@ -123,6 +127,7 @@ tests/           pytest tests + synthetic test-data generator
 data/raw/        raw data (monthly JSON, kept in the repo)
 web/             website (Vite): diorama journey, simulator, data section, Bilge
 firmware/        the diorama's real ESP32 code (secrets in secrets.h)
+hardware/        wiring diagram, bill of materials, test log, photos
 media/           demo GIF
 ```
 

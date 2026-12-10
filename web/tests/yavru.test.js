@@ -63,6 +63,9 @@ test('gerçek kayıt değerlendirmesi: maketin YANGIN olaylarını sayar ve yavr
   assert.equal(e.readings, 200);
   assert.equal(e.makerFires, 1);
   assert.ok(e.agreed <= 1 && e.cubOnly === 0);
+  // panelden alarm testi (YANGIN ama alev yok) maketin alev olayı sayılmaz
+  const test2 = rows.map((r, i) => (i >= 150 && i < 152 ? { ...r, status: 'YANGIN' } : r));
+  assert.equal(evaluateReal(model, test2).makerFires, 1);
 });
 
 test('oturum ve simülasyon özetleri cümle üretir, hız iddiası içermez', () => {

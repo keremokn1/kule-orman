@@ -17,21 +17,21 @@ Her kablo, hangi sensöre ya da LED'e gittiğini gösteren bantla etiketlendi (A
 
 ![ESP32 bağlantı şeması](baglanti-semasi.svg)
 
-| Parça | Modül pini | ESP32 pini | Kodda | Not |
-|---|---|---|---|---|
-| MQ-2 duman · Bölge 1 | AO | GPIO34 | `PIN_SMOKE_1` | analog, ADC1 |
-| MQ-2 duman · Bölge 2 | AO | GPIO35 | `PIN_SMOKE_2` | analog, ADC1 |
-| IR alev sensörü · Sol | AO | GPIO32 | `PIN_FLAME_1` | analog, ADC1 |
-| IR alev sensörü · Sağ | AO | GPIO33 | `PIN_FLAME_2` | analog, ADC1 |
-| DHT22 sıcaklık + nem | DATA | GPIO4 | `PIN_DHT` | dijital |
-| Yeşil LED | + (seri dirençle) | GPIO19 | `PIN_LED_GREEN` | GÜVENLİ |
-| Mavi LED | + (seri dirençle) | GPIO22 | `PIN_LED_BLUE` | YÜKSEK RİSK |
-| Kırmızı LED | + (seri dirençle) | GPIO23 | `PIN_LED_RED` | YANGIN |
-| Aktif buzzer | + | GPIO18 | `PIN_BUZZER` | siren (kod yalnızca açıp kapatıyor, ton üretmiyor) |
+| Parça | Sinyal pini | ESP32 pini | Kodda | Besleme (VCC) | Not |
+|---|---|---|---|---|---|
+| MQ-2 duman · Bölge 1 | AO | GPIO34 | `PIN_SMOKE_1` | 5 V | analog, ADC1 |
+| MQ-2 duman · Bölge 2 | AO | GPIO35 | `PIN_SMOKE_2` | 5 V | analog, ADC1 |
+| IR alev sensörü · Sol | AO | GPIO32 | `PIN_FLAME_1` | 3,3 V | analog, ADC1 |
+| IR alev sensörü · Sağ | AO | GPIO33 | `PIN_FLAME_2` | 3,3 V | analog, ADC1 |
+| DHT22 sıcaklık + nem | DATA | GPIO4 | `PIN_DHT` | 3,3 V | dijital |
+| Yeşil LED | anot, 220 Ω ile | GPIO19 | `PIN_LED_GREEN` | pinden | GÜVENLİ |
+| Mavi LED | anot, 220 Ω ile | GPIO22 | `PIN_LED_BLUE` | pinden | YÜKSEK RİSK |
+| Kırmızı LED | anot, 220 Ω ile | GPIO23 | `PIN_LED_RED` | pinden | YANGIN |
+| Aktif buzzer | I/O | GPIO18 | `PIN_BUZZER` | 3,3 V | siren (kod yalnızca açıp kapatıyor, ton üretmiyor) |
 
 Neden ADC1 pinleri? ESP32'de Wi-Fi açıkken ADC2 pinleri analog okuma yapamaz. Wi-Fi sürekli açık olduğu için dört analog sensörün hepsi ADC1'e (GPIO32–35) bağlandı.
 
-Pin numaraları maketin kodundan alındı. Breadboard ortadan ikiye ayrılmış: sol yarının artı hattı 5 V, sağ yarınınki 3,3 V. LED'ler seri dirençle bağlı.
+Pin numaraları maketin kodundan alındı. Breadboard ortadan ikiye ayrılmış: sol yarının artı hattı 5 V (ESP32'nin VIN pini), sağ yarınınki 3,3 V (3V3 pini). İki yarının eksi hattı da ESP32'nin GND'sine bağlı, yani bütün devre ortak toprakta. LED'ler 220 Ω dirençle bağlı.
 
 ## Malzeme listesi
 
@@ -43,8 +43,8 @@ Fiyatlar 10 Aralık 2026'da Türkiye'deki elektronik mağazalarından bakılan K
 | DHT22 sıcaklık ve nem sensörü | 1 | 90–95 TL | [Robotistan](https://www.robotistan.com/dht22-sicaklik-ve-nem-sensoru-am2302) |
 | MQ-2 duman ve gaz sensörü kartı | 2 | 75–80 TL | [Motorobit](https://motorobit.com/combustible-gas-and-cigarette-smoke-sensor-card-mq-2), [Robotistan](https://www.robotistan.com/flammable-gas-and-smoke-sensor-board-mq-2) |
 | IR alev sensörü kartı | 2 | ~30 TL | [Motorobit](https://motorobit.com/fire-sensor-flame-sensor) |
-| Aktif buzzer, 5 V | 1 | ~9 TL | [Robotistan](https://www.robotistan.com/huaneng-tmb12a05-5v-active-buzzer-12mm-en) |
-| LED (yeşil, mavi, kırmızı) + seri direnç | 3 + 3 | birkaç TL | tahmini |
+| Aktif buzzer | 1 | ~9 TL | [Robotistan](https://www.robotistan.com/huaneng-tmb12a05-5v-active-buzzer-12mm-en) |
+| LED (yeşil, mavi, kırmızı) + 220 Ω direnç | 3 + 3 | birkaç TL | tahmini |
 | Breadboard, 830 delik | 1 | ~39 TL | [SAMM](https://market.samm.com/en/breadboard-830-point-en) |
 | Jumper kablo, 40'lı paket | 2–3 | 25–36 TL | [Direnc.net](https://www.direnc.net/jumper-kablo) |
 
@@ -115,4 +115,6 @@ Risk skoru 50'yi geçerse YÜKSEK RİSK. Duman temiz havadayken (duman puanı 0)
 
 ### 5 V / 3,3 V uyarısı
 
-MQ-2'nin ısıtıcısı 5 V ister. Modül 5 V ile beslenirse analog çıkışı 3,3 V'u geçebilir. ESP32'nin girişleri 3,3 V'tan yüksek gerilim için tasarlanmamıştır. Kayıtlardaki en yüksek duman değeri 3437 (tavan 4095), yani bu testlerde tavana dayanılmadı. Kalıcı bir kurulumda AO hattına bir gerilim bölücü (ör. 10 kΩ + 20 kΩ) koymak ya da çıkışı multimetreyle ölçüp doğrulamak güvenli olur.
+MQ-2'ler breadboard'un 5 V'luk yarısından besleniyor, çünkü ısıtıcıları 5 V ister. Analog çıkışları (AO) ise doğrudan ESP32'nin GPIO34 ve GPIO35 pinlerine gidiyor. 5 V ile beslenen bir MQ-2'nin analog çıkışı yoğun dumanda 3,3 V'u geçebilir; ESP32'nin girişleri 3,3 V'tan yüksek gerilim için tasarlanmamıştır. Testlerdeki en yüksek duman değeri 3437 (tavan 4095), yani bu testlerde tavana dayanılmadı. Kalıcı bir kurulumda AO hattına bir gerilim bölücü (ör. 10 kΩ + 20 kΩ) koymak ya da en yoğun dumanda çıkışı multimetreyle ölçüp doğrulamak güvenli olur.
+
+Alev sensörleri, DHT22 ve buzzer 3,3 V'luk yarıdan besleniyor; çıkışları ESP32'nin gerilim aralığında kalıyor.

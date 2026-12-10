@@ -16,7 +16,10 @@ ESP32 tabanlı bir orman yangını erken uyarı maketi ile, aynı mantığı **g
 
 ## Donanım
 
-<img src="hardware/foto/maket-kablolama.jpg" alt="Maketin altındaki ESP32 ve sensör kabloları" width="420">
+<p>
+  <img src="hardware/foto/maket-kablolama.jpg" alt="Maketin altındaki ESP32 ve sensör kabloları" height="400">
+  <img src="hardware/foto/kablo-etiketleri.jpg" alt="Kabloların üzerindeki etiketler: Alev, Duman, Nem, Yeşil, Mavi" height="400">
+</p>
 
 Bağlantı şeması, malzeme listesi ve maliyet, test kayıtları ve kalibrasyon notları: **[hardware/README.md](hardware/README.md)**.
 

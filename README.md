@@ -16,7 +16,10 @@ An ESP32-based forest-fire early-warning diorama, plus an end-to-end data projec
 
 ## Hardware
 
-<img src="hardware/foto/maket-kablolama.jpg" alt="The ESP32 and sensor wiring under the diorama" width="420">
+<p>
+  <img src="hardware/foto/maket-kablolama.jpg" alt="The ESP32 and sensor wiring under the diorama" height="400">
+  <img src="hardware/foto/kablo-etiketleri.jpg" alt="Labels on the wires: flame, smoke, humidity, green, blue" height="400">
+</p>
 
 Wiring diagram, bill of materials with cost, test log and calibration notes (in Turkish): **[hardware/README.md](hardware/README.md)**.
 

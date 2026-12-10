@@ -24,14 +24,14 @@ Her kablo, hangi sensöre ya da LED'e gittiğini gösteren bantla etiketlendi (A
 | IR alev sensörü · Sol | AO | GPIO32 | `PIN_FLAME_1` | analog, ADC1 |
 | IR alev sensörü · Sağ | AO | GPIO33 | `PIN_FLAME_2` | analog, ADC1 |
 | DHT22 sıcaklık + nem | DATA | GPIO4 | `PIN_DHT` | dijital |
-| Yeşil LED | + | GPIO19 | `PIN_LED_GREEN` | GÜVENLİ |
-| Mavi LED | + | GPIO22 | `PIN_LED_BLUE` | YÜKSEK RİSK |
-| Kırmızı LED | + | GPIO23 | `PIN_LED_RED` | YANGIN |
+| Yeşil LED | + (seri dirençle) | GPIO19 | `PIN_LED_GREEN` | GÜVENLİ |
+| Mavi LED | + (seri dirençle) | GPIO22 | `PIN_LED_BLUE` | YÜKSEK RİSK |
+| Kırmızı LED | + (seri dirençle) | GPIO23 | `PIN_LED_RED` | YANGIN |
 | Aktif buzzer | + | GPIO18 | `PIN_BUZZER` | siren (kod yalnızca açıp kapatıyor, ton üretmiyor) |
 
 Neden ADC1 pinleri? ESP32'de Wi-Fi açıkken ADC2 pinleri analog okuma yapamaz. Wi-Fi sürekli açık olduğu için dört analog sensörün hepsi ADC1'e (GPIO32–35) bağlandı.
 
-Şemadaki sinyal hatları koddan alındı. Besleme (VCC, GND) hatları fotoğraflarda tek tek izlenemediği için şemada ortak hat olarak gösterildi.
+Pin numaraları maketin kodundan alındı. Breadboard ortadan ikiye ayrılmış: sol yarının artı hattı 5 V, sağ yarınınki 3,3 V. LED'ler seri dirençle bağlı.
 
 ## Malzeme listesi
 
@@ -44,7 +44,7 @@ Fiyatlar 10 Aralık 2026'da Türkiye'deki elektronik mağazalarından bakılan K
 | MQ-2 duman ve gaz sensörü kartı | 2 | 75–80 TL | [Motorobit](https://motorobit.com/combustible-gas-and-cigarette-smoke-sensor-card-mq-2), [Robotistan](https://www.robotistan.com/flammable-gas-and-smoke-sensor-board-mq-2) |
 | IR alev sensörü kartı | 2 | ~30 TL | [Motorobit](https://motorobit.com/fire-sensor-flame-sensor) |
 | Aktif buzzer, 5 V | 1 | ~9 TL | [Robotistan](https://www.robotistan.com/huaneng-tmb12a05-5v-active-buzzer-12mm-en) |
-| LED (yeşil, mavi, kırmızı) + seri direnç | 3 | birkaç TL | tahmini |
+| LED (yeşil, mavi, kırmızı) + seri direnç | 3 + 3 | birkaç TL | tahmini |
 | Breadboard, 830 delik | 1 | ~39 TL | [SAMM](https://market.samm.com/en/breadboard-830-point-en) |
 | Jumper kablo, 40'lı paket | 2–3 | 25–36 TL | [Direnc.net](https://www.direnc.net/jumper-kablo) |
 

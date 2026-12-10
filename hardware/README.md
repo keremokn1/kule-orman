@@ -115,6 +115,6 @@ Risk skoru 50'yi geçerse YÜKSEK RİSK. Duman temiz havadayken (duman puanı 0)
 
 ### 5 V / 3,3 V uyarısı
 
-MQ-2'ler breadboard'un 5 V'luk yarısından besleniyor, çünkü ısıtıcıları 5 V ister. Analog çıkışları (AO) ise doğrudan ESP32'nin GPIO34 ve GPIO35 pinlerine gidiyor. 5 V ile beslenen bir MQ-2'nin analog çıkışı yoğun dumanda 3,3 V'u geçebilir; ESP32'nin girişleri 3,3 V'tan yüksek gerilim için tasarlanmamıştır. Testlerdeki en yüksek duman değeri 3437 (tavan 4095), yani bu testlerde tavana dayanılmadı. Kalıcı bir kurulumda AO hattına bir gerilim bölücü (ör. 10 kΩ + 20 kΩ) koymak ya da en yoğun dumanda çıkışı multimetreyle ölçüp doğrulamak güvenli olur.
+MQ-2'ler breadboard'un 5 V'luk yarısından besleniyor, çünkü ısıtıcıları 5 V ister. Analog çıkışları (AO) ise doğrudan ESP32'nin GPIO34 ve GPIO35 pinlerine gidiyor. 5 V ile beslenen bir MQ-2'nin analog çıkışı yoğun dumanda 3,3 V'u geçebilir; ESP32'nin girişleri 3,3 V'tan yüksek gerilim için tasarlanmamıştır. Testlerdeki en yüksek duman değeri 3437 (tavan 4095), yani bu testlerde tavana dayanılmadı. Kalıcı bir kurulumda AO hattına bir gerilim bölücü koymak güvenli olur: AO → 10 kΩ → ESP32 pini → 15 kΩ → GND. Çıkış = 5 V × 15 / (10 + 15) = 3,0 V, yani en kötü durumda bile 3,3 V'un altında kalır. Bölücü okunan değerleri 0,6 ile çarptığı için koddaki 1200 eşiği de yeniden ayarlanmalıdır.
 
 Alev sensörleri, DHT22 ve buzzer 3,3 V'luk yarıdan besleniyor; çıkışları ESP32'nin gerilim aralığında kalıyor.

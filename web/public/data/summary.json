@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-17T22:55+03:00",
+ "generated_at": "2026-12-18T03:55+03:00",
  "location": {
   "name": "Manavgat, Antalya",
   "lat": 36.79,
@@ -8,7 +8,7 @@
  "source": "Open-Meteo (ERA5 tabanlı arşiv + tahmin)",
  "data_range": [
   "2019-01-01",
-  "2026-12-17"
+  "2026-12-18"
  ],
  "index": "Fosberg Yangın Hava İndeksi (FFWI, 0-100)",
  "bands": [
@@ -35,97 +35,84 @@
  ],
  "high_threshold": 30,
  "quality": {
-  "rows_total": 69984,
-  "rows_clean": 69984,
+  "rows_total": 70008,
+  "rows_clean": 70008,
   "rows_quarantined": 0,
   "clean_ratio": 1.0,
   "top_reasons": {}
  },
  "now": {
-  "ts": "2026-12-17T22:00:00",
-  "ffwi": 4.35,
+  "ts": "2026-12-18T03:00:00",
+  "ffwi": 4.2,
   "band": "Düşük",
-  "temperature_c": 4.9,
-  "humidity_pct": 71,
+  "temperature_c": 3.2,
+  "humidity_pct": 72,
   "wind_kmh": 5.8
  },
  "next7": [
   {
-   "day": "2026-12-17",
-   "ffwi_max": 22.8,
-   "ffwi_mean": 14.5,
-   "high_hours": 0,
-   "temp_max": 14.4,
-   "humidity_min": 37,
-   "wind_max": 19.0,
-   "precipitation_sum": 0.0,
-   "is_forecast": true,
-   "peak_hour": 13,
-   "band": "Orta"
-  },
-  {
    "day": "2026-12-18",
-   "ffwi_max": 6.9,
-   "ffwi_mean": 4.1,
+   "ffwi_max": 8.3,
+   "ffwi_mean": 4.4,
    "high_hours": 0,
-   "temp_max": 16.1,
+   "temp_max": 16.2,
    "humidity_min": 34,
    "wind_max": 7.0,
    "precipitation_sum": 0.0,
    "is_forecast": true,
-   "peak_hour": 14,
+   "peak_hour": 15,
    "band": "Düşük"
   },
   {
    "day": "2026-12-19",
-   "ffwi_max": 5.7,
-   "ffwi_mean": 3.5,
+   "ffwi_max": 6.1,
+   "ffwi_mean": 3.8,
    "high_hours": 0,
-   "temp_max": 15.9,
-   "humidity_min": 59,
+   "temp_max": 16.2,
+   "humidity_min": 63,
    "wind_max": 7.0,
    "precipitation_sum": 0.0,
    "is_forecast": true,
-   "peak_hour": 1,
+   "peak_hour": 2,
    "band": "Düşük"
   },
   {
    "day": "2026-12-20",
-   "ffwi_max": 4.0,
+   "ffwi_max": 3.6,
    "ffwi_mean": 2.2,
    "high_hours": 0,
    "temp_max": 16.9,
-   "humidity_min": 58,
-   "wind_max": 5.0,
+   "humidity_min": 61,
+   "wind_max": 6.0,
    "precipitation_sum": 0.0,
    "is_forecast": true,
-   "peak_hour": 15,
+   "peak_hour": 16,
    "band": "Düşük"
   },
   {
    "day": "2026-12-21",
-   "ffwi_max": 3.4,
-   "ffwi_mean": 1.9,
+   "ffwi_max": 3.9,
+   "ffwi_mean": 2.0,
    "high_hours": 0,
-   "temp_max": 17.4,
-   "humidity_min": 57,
+   "temp_max": 16.9,
+   "humidity_min": 65,
    "wind_max": 6.0,
    "precipitation_sum": 0.0,
    "is_forecast": true,
-   "peak_hour": 15,
+   "peak_hour": 16,
    "band": "Düşük"
   },
   {
    "day": "2026-12-22",
-   "ffwi_max": 5.4,
-   "ffwi_mean": 2.5,
+   "ffwi_max": 8.7,
+   "ffwi_mean": 3.4,
    "high_hours": 0,
-   "temp_max": 16.5,
-   "humidity_min": 71,
-   "wind_max": 8.0,
-   "precipitation_sum": 0.0,
+   "temp_max": 17.2,
+   "humidity_min": 59,
+   "wind_max": 9.0,
+   "precipitation_sum": 0.3,
    "is_forecast": true,
-   "peak_hour": 16,
+   "peak_hour": 15,
    "band": "Düşük"
   },
   {
@@ -140,22 +127,22 @@
    "is_forecast": true,
    "peak_hour": 14,
    "band": "Düşük"
+  },
+  {
+   "day": "2026-12-24",
+   "ffwi_max": 5.2,
+   "ffwi_mean": 3.8,
+   "high_hours": 0,
+   "temp_max": 18.3,
+   "humidity_min": 46,
+   "wind_max": 7.0,
+   "precipitation_sum": 0.0,
+   "is_forecast": true,
+   "peak_hour": 14,
+   "band": "Düşük"
   }
  ],
  "last30": [
-  {
-   "day": "2026-11-17",
-   "ffwi_max": 7.5,
-   "ffwi_mean": 3.9,
-   "high_hours": 0,
-   "temp_max": 22.2,
-   "humidity_min": 53,
-   "wind_max": 10.0,
-   "precipitation_sum": 0.0,
-   "is_forecast": false,
-   "peak_hour": 14,
-   "band": "Düşük"
-  },
   {
    "day": "2026-11-18",
    "ffwi_max": 12.1,
@@ -470,15 +457,15 @@
   },
   {
    "day": "2026-12-12",
-   "ffwi_max": 7.3,
-   "ffwi_mean": 4.6,
+   "ffwi_max": 10.5,
+   "ffwi_mean": 6.0,
    "high_hours": 0,
-   "temp_max": 16.1,
-   "humidity_min": 81,
-   "wind_max": 16.0,
-   "precipitation_sum": 10.4,
+   "temp_max": 14.5,
+   "humidity_min": 86,
+   "wind_max": 25.0,
+   "precipitation_sum": 59.8,
    "is_forecast": false,
-   "peak_hour": 11,
+   "peak_hour": 1,
    "band": "Düşük"
   },
   {
@@ -531,6 +518,19 @@
    "precipitation_sum": 0.0,
    "is_forecast": false,
    "peak_hour": 14,
+   "band": "Orta"
+  },
+  {
+   "day": "2026-12-17",
+   "ffwi_max": 22.8,
+   "ffwi_mean": 14.5,
+   "high_hours": 0,
+   "temp_max": 14.4,
+   "humidity_min": 37,
+   "wind_max": 19.0,
+   "precipitation_sum": 0.0,
+   "is_forecast": false,
+   "peak_hour": 13,
    "band": "Orta"
   }
  ],
@@ -823,12 +823,12 @@
   ],
   [
    7.6,
-   7.5,
+   7.6,
    7.7,
    7.9,
    8.0,
    8.0,
-   8.0,
+   8.1,
    8.0,
    7.9,
    8.2,
@@ -1048,9 +1048,9 @@
   ],
   "test_period": [
    "2025-01-01",
-   "2026-12-17"
+   "2026-12-18"
   ],
-  "test_rows": 17183,
+  "test_rows": 17188,
   "base_rate": 0.0186,
   "metrics": {
    "precision": 0.232,
